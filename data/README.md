@@ -4,12 +4,12 @@
 
 **BiasChain** studies peer-to-peer (P2P) local solar energy trading on a blockchain market under rational and behaviourally biased household bidding.
 
-This repository implements **Student B's data and offer-generation pipeline**:
+This repository implements **data and offer-generation pipeline**:
 1. Audits and validates raw half-hourly smart-meter data from the public **Ausgrid Solar Home Electricity Data** release.
 2. Cleans and windows a daylight-saving-safe simulation period into aligned wide energy matrices.
 3. Deterministically constructs a 50-household neighbourhood (20 solar, 30 constructed non-solar).
 4. Computes per-period household net energy, surplus, and deficit and generates 8 diagnostic figures.
-5. Converts household energy positions into **strictly integer-valued buy/sell offers** exported as JSON and CSV for **Student A's blockchain clearing and settlement component**, accompanied by a reusable `validate_offers()` validator in `src/offers.py`.
+5. Converts household energy positions into **strictly integer-valued buy/sell offers** exported as JSON and CSV for **blockchain clearing and settlement component**, accompanied by a reusable `validate_offers()` validator in `src/offers.py`.
 
 All business logic lives in `src/`. Both `run_pipeline.py` (headless CLI) and `notebooks/01..05.ipynb` invoke the exact same functions and produce byte-identical `offers.csv` outputs.
 
