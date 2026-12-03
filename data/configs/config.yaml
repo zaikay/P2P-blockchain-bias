@@ -1,0 +1,52 @@
+# BiasChain Student B — Master Configuration. No magic numbers in source code.
+simulation:
+  random_seed: 42
+  n_solar_households: 20
+  n_non_solar_households: 30
+  time_resolution: "30min"          # Ausgrid's NATIVE resolution. No resampling. Only integer multiples of 30 (e.g. "60min") are allowed (by summing); anything finer must raise an error (no upsampling).
+  selected_year: "2012-2013"
+window:
+  start_date: "2012-12-01"          # inclusive; must avoid NSW daylight-saving changeover dates (validate in code)
+  end_date: "2012-12-30"            # inclusive
+data:
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"   # canonical processed dir
+  ausgrid_filename: "Solar home 2012-2013.csv"
+  na_row_policy: "exclude_customer" # [exclude_customer | keep_and_flag]: customers with Row Quality = NA inside the window
+households:
+  solar_id_prefix: "SOL"
+  non_solar_id_prefix: "NSL"
+  id_zero_pad: 3                    # SOL-001 ... NSL-030
+energy:
+  unit: "kWh"                       # internal unit: kWh per slot
+  include_controlled_load: true     # consumption = GC + CL (CL treated as 0 when a customer has no CL rows)
+  min_plausible_consumption_kwh: 0.0
+  max_plausible_consumption_kwh: 10.0   # per 30-min slot (~20 kW average). Flag, do not drop.
+  max_plausible_solar_kwh: 6.0          # per 30-min slot (~12 kW). Flag, do not drop.
+trading:
+  pricing_mechanism: "midpoint"     # [midpoint | fixed | feed_in_tariff_equivalent]
+  feed_in_tariff_aud_per_kwh: 0.08  # placeholders, NOT real Ausgrid-era tariffs; say so in README
+  retail_price_aud_per_kwh: 0.30
+  fixed_price_aud_per_kwh: 0.19     # used only when pricing_mechanism = fixed
+  min_offer_energy_kwh: 0.001       # no offer below this (1 Wh)
+  currency: "AUD"
+  integer_price_scale: 1000         # prices exported as integer milli-AUD per kWh
+outputs:
+  figures_dir: "outputs/figures"
+  offers_dir: "outputs/offers"
+  reports_dir: "outputs/reports"
+  processed_dir: "data/processed"   # alias of data.processed_dir; if they differ, use data.processed_dir and log a warning
+  figure_dpi: 150
+  figure_format: "png"
+  offers_json_filename: "offers.json"
+  offers_csv_filename: "offers.csv"
+visualization:
+  style: "seaborn-v0_8-whitegrid"   # fall back gracefully if unavailable
+  figsize_wide: [16, 6]
+  figsize_square: [10, 8]
+  figsize_tall: [14, 10]
+  solar_color: "#F4A261"
+  consumption_color: "#2A9D8F"
+  surplus_color: "#E9C46A"
+  deficit_color: "#E76F51"
+  net_color: "#264653"

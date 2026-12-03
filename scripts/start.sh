@@ -60,7 +60,7 @@ if [[ ! "$accounts" =~ ^0x[0-9a-fA-F]{40}(,0x[0-9a-fA-F]{40}){4}$ ]]; then
 fi
 
 # Le premier compte installe le contrat. Chaque ménage reçoit 5 000 crédits.
-constructor_args=$(cast_anvil abi-encode 'constructor(address[],uint256)' "[$accounts]" 5000)
+constructor_args=$(cast_anvil abi-encode 'constructor(address[],uint256)' "[$accounts]" 1000000000)
 transaction_hash=$(cast_anvil send --rpc-url "$rpc_url" --unlocked --from "${accounts%%,*}" \
     --async --create "${creation_bytecode}${constructor_args#0x}")
 address=$(cast_anvil receipt --rpc-url "$rpc_url" "$transaction_hash" contractAddress)
