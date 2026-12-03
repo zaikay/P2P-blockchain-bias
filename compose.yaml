@@ -10,7 +10,7 @@ services:
       - --chain-id
       - "31337"
       - --accounts
-      - "5"
+      - "50"
     ports:
       - "127.0.0.1:8545:8545"
     healthcheck:
