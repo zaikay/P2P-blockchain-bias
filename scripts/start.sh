@@ -7,6 +7,8 @@ local_dir="$PWD/.biaschain"
 forge_dir="$local_dir/forge"
 address_file="$local_dir/market-address.txt"
 rpc_url="http://127.0.0.1:8545"
+household_count=50
+initial_credits=1000000000
 
 mkdir -p "$forge_dir/src"
 if command -v flock >/dev/null 2>&1; then
@@ -25,6 +27,16 @@ if [[ "$(cast_anvil chain-id --rpc-url "$rpc_url")" != 31337 ]]; then
     exit 1
 fi
 
+# Vérifie qu'Anvil fournit une adresse pour chacun des 50 ménages.
+accounts_json=$(cast_anvil rpc --rpc-url "$rpc_url" eth_accounts)
+accounts=$(printf '%s' "$accounts_json" | tr -d '[]"[:space:]')
+accounts_pattern="^0x[0-9a-fA-F]{40}(,0x[0-9a-fA-F]{40}){$((household_count - 1))}$"
+if [[ ! "$accounts" =~ $accounts_pattern ]]; then
+    printf 'Anvil must provide exactly %s test accounts.\n' "$household_count" >&2
+    exit 1
+fi
+IFS=, read -r -a household_accounts <<< "$accounts"
+
 # Compile le contrat dans Docker. Le dossier local garde les fichiers de compilation.
 cp -- contracts/EnergyMarket.sol "$forge_dir/src/EnergyMarket.sol"
 docker compose run --rm --no-deps -T \
@@ -39,29 +51,30 @@ docker compose run --rm --no-deps -T \
 creation_bytecode=$(<"$forge_dir/creation-bytecode.txt")
 expected_bytecode=$(<"$forge_dir/deployed-bytecode.txt")
 
-# Si le même contrat est déjà sur la chaîne, garde son adresse.
+# Garde le contrat déjà déployé s'il reconnaît les 50 comptes actuels.
 if [[ -f "$address_file" ]]; then
     address=$(<"$address_file")
     if [[ "$address" =~ ^0x[0-9a-fA-F]{40}$ ]]; then
         deployed_bytecode=$(cast_anvil code --rpc-url "$rpc_url" "$address")
-        if [[ "$deployed_bytecode" == "$expected_bytecode" ]]; then
+        if [[ "$deployed_bytecode" == "$expected_bytecode" ]] &&
+            docker compose exec -T anvil sh -ec '
+                rpc_url=$1
+                market_address=$2
+                shift 2
+                for account do
+                    registered=$(cast call --rpc-url "$rpc_url" "$market_address" "isHousehold(address)(bool)" "$account")
+                    [ "$registered" = true ] || exit 1
+                done
+            ' sh "$rpc_url" "$address" "${household_accounts[@]}"; then
             printf 'EnergyMarket is already deployed at %s.\n' "$address"
             exit 0
         fi
     fi
 fi
 
-# Utilise les cinq comptes d'Anvil pour représenter les ménages.
-accounts_json=$(cast_anvil rpc --rpc-url "$rpc_url" eth_accounts)
-accounts=$(printf '%s' "$accounts_json" | tr -d '[]"[:space:]')
-if [[ ! "$accounts" =~ ^0x[0-9a-fA-F]{40}(,0x[0-9a-fA-F]{40}){4}$ ]]; then
-    printf 'Anvil must provide five test accounts.\n' >&2
-    exit 1
-fi
-
-# Le premier compte installe le contrat. Chaque ménage reçoit 5 000 crédits.
-constructor_args=$(cast_anvil abi-encode 'constructor(address[],uint256)' "[$accounts]" 1000000000)
-transaction_hash=$(cast_anvil send --rpc-url "$rpc_url" --unlocked --from "${accounts%%,*}" \
+# Le premier compte déploie le contrat et inscrit tous les ménages avec leurs crédits de départ.
+constructor_args=$(cast_anvil abi-encode 'constructor(address[],uint256)' "[$accounts]" "$initial_credits")
+transaction_hash=$(cast_anvil send --rpc-url "$rpc_url" --unlocked --from "${household_accounts[0]}" \
     --async --create "${creation_bytecode}${constructor_args#0x}")
 address=$(cast_anvil receipt --rpc-url "$rpc_url" "$transaction_hash" contractAddress)
 if [[ ! "$address" =~ ^0x[0-9a-fA-F]{40}$ ]] || \
@@ -74,4 +87,5 @@ fi
 temporary_address_file=$(mktemp "$local_dir/market-address.XXXXXX")
 printf '%s\n' "$address" > "$temporary_address_file"
 mv -f -- "$temporary_address_file" "$address_file"
-printf 'EnergyMarket deployed at %s. Each of the five households has 5,000 credits.\n' "$address"
+printf 'EnergyMarket deployed at %s. Each of the %s households has %s credits.\n' \
+    "$address" "$household_count" "$initial_credits"
