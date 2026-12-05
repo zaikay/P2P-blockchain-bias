@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from web3 import Web3
 
+from market_test_helpers import energy_totals, load_matches, settle_period
 from test_submit_period_offers import (
     WH_PER_KWH,
     load_household_ids,
@@ -12,7 +13,6 @@ from test_submit_period_offers import (
     load_offers_by_period,
     load_period_starts,
     load_registered_households,
-    read_csv_rows,
     to_credits_per_wh,
 )
 from test_submit_sell_offer import append_result, load_contract, submit_offer
@@ -31,83 +31,6 @@ def load_day_periods(day):
     if any(start not in period_starts for start in starts):
         raise ValueError(f"Missing half-hour periods for {midnight.date()} in period_map.csv.")
     return {period_starts[start]: start for start in starts}
-
-
-def load_matches(path, offers_by_period):
-    # Le fichier donne les paires dans leur ordre de règlement, pour chaque période.
-    matches = {period: [] for period in offers_by_period}
-    remaining_by_period = {
-        period: {offer.household_id: offer.quantity_wh for offer in offers.values()}
-        for period, offers in offers_by_period.items()
-    }
-    for row in read_csv_rows(path, required_fields=("period", "seller_id", "buyer_id")):
-        period = int(row["period"])
-        seller = row["seller_id"]
-        buyer = row["buyer_id"]
-        if period not in offers_by_period:
-            raise ValueError(f"Match for period {period} is outside the selected day.")
-        sell_offer = offers_by_period[period].get(seller)
-        buy_offer = offers_by_period[period].get(buyer)
-        if not sell_offer or sell_offer.operation != "sell" or not buy_offer or buy_offer.operation != "buy":
-            raise ValueError(f"Expected a sell offer from {seller} and a buy offer from {buyer} in period {period}.")
-        if sell_offer.price_per_wh > buy_offer.price_per_wh:
-            raise ValueError(f"The prices of {seller} and {buyer} are incompatible in period {period}.")
-
-        # Une offre peut servir à plusieurs échanges tant qu'il lui reste des Wh.
-        remaining = remaining_by_period[period]
-        quantity_wh = min(remaining[seller], remaining[buyer])
-        if quantity_wh == 0:
-            raise ValueError(f"Match in period {period} reuses a filled offer from {seller} or {buyer}.")
-        remaining[seller] -= quantity_wh
-        remaining[buyer] -= quantity_wh
-        matches[period].append((seller, buyer, quantity_wh))
-    return matches
-
-
-def settle_match(web3, contract, seller, buyer, quantity_wh):
-    # Le contrat règle les offres publiées pendant cette période.
-    sell_id = seller["offer_id"]
-    buy_id = buyer["offer_id"]
-    transaction = contract.functions.settle(sell_id, buy_id).transact({"from": buyer["household_address"]})
-    receipt = web3.eth.wait_for_transaction_receipt(transaction)
-    if receipt["status"] != 1:
-        raise SystemExit(f"Settlement failed for offers {sell_id} and {buy_id}.")
-
-    events = contract.events.TradeSettled().process_receipt(receipt)
-    if len(events) != 1 or events[0]["address"] != contract.address:
-        raise SystemExit("Expected one TradeSettled event from EnergyMarket.")
-    trade = events[0]["args"]
-    if (trade["sellOfferId"], trade["buyOfferId"], trade["quantityWh"]) != (sell_id, buy_id, quantity_wh):
-        raise SystemExit(f"Unexpected settlement for offers {sell_id} and {buy_id}.")
-    price = trade["pricePerWh"]
-    if not seller["price_per_wh"] <= price <= buyer["price_per_wh"] or trade["totalCredits"] != price * quantity_wh:
-        raise SystemExit(f"Unexpected settlement price for offers {sell_id} and {buy_id}.")
-    return receipt["gasUsed"], receipt["gasUsed"] * receipt["effectiveGasPrice"]
-
-
-def energy_totals(offers, local_wh, grid_enabled, retail_price, feed_in_price):
-    supply_wh = sum(offer.quantity_wh for offer in offers if offer.operation == "sell")
-    demand_wh = sum(offer.quantity_wh for offer in offers if offer.operation == "buy")
-    surplus_wh = supply_wh - local_wh
-    deficit_wh = demand_wh - local_wh
-    if min(surplus_wh, deficit_wh) < 0:
-        raise ValueError("Local trade exceeds the supply or demand of the period.")
-
-    # Dans la simulation, le réseau achète le surplus et fournit ce qui manque.
-    grid_import_wh = deficit_wh if grid_enabled else 0
-    grid_export_wh = surplus_wh if grid_enabled else 0
-    return {
-        "demand_wh": demand_wh,
-        "supply_wh": supply_wh,
-        "local_wh": local_wh,
-        "grid_import_wh": grid_import_wh,
-        "grid_export_wh": grid_export_wh,
-        "unmet_demand_wh": deficit_wh - grid_import_wh,
-        "unsold_surplus_wh": surplus_wh - grid_export_wh,
-        "grid_import_credits": grid_import_wh * retail_price,
-        "grid_export_credits": grid_export_wh * feed_in_price,
-    }
-
 
 def main():
     parser = argparse.ArgumentParser(description="Test one full Ausgrid market day on local Anvil.")
@@ -150,7 +73,7 @@ def main():
         # Termine la période avant de passer aux offres de la suivante.
         offers = offers_by_period[period]
         published = {}
-        gas_used = fee_wei = local_wh = 0
+        gas_used = fee_wei = 0
         for name, offer in offers.items():
             result = submit_offer(
                 web3,
@@ -165,11 +88,9 @@ def main():
             fee_wei += result["gas_used"] * result["gas_price_wei"]
 
         period_matches = matches[period] if matches is not None else []
-        for seller, buyer, quantity_wh in period_matches:
-            trade_gas, trade_fee_wei = settle_match(web3, contract, published[seller], published[buyer], quantity_wh)
-            gas_used += trade_gas
-            fee_wei += trade_fee_wei
-            local_wh += quantity_wh
+        local_wh, trade_gas, trade_fee_wei = settle_period(web3, contract, published, period_matches)
+        gas_used += trade_gas
+        fee_wei += trade_fee_wei
 
         # Le CSV sépare les résultats de publication et le bilan du marché.
         totals = energy_totals(offers.values(), local_wh, args.grid, retail_price, feed_in_price)
