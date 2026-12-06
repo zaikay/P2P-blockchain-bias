@@ -1,0 +1,22 @@
+{
+  "source_csv": "C:\\Users\\user\\OneDrive\\Documents\\AITopics\\latest_draft\\test\\results\\market_day_2012-12-01_grid.csv",
+  "n_periods": 48,
+  "offers_total": 2399,
+  "trades_total": 191,
+  "energy_kwh": {
+    "demand_total": 1323.351,
+    "supply_total": 30.202,
+    "local_traded": 30.202,
+    "grid_import": 1293.149,
+    "grid_export": 0.0,
+    "local_share_of_demand_pct": 2.28,
+    "local_share_of_surplus_pct": 100.0
+  },
+  "gas_and_fees": {
+    "total_gas_day": 255190627,
+    "total_fee_eth_day": 0.255949,
+    "gas_per_local_kwh": 8449461.19,
+    "eth_per_local_kwh": 0.008475,
+    "mean_gas_per_period": 5316471.4
+  }
+}
