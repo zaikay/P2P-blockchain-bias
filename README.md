@@ -30,13 +30,50 @@
 
 ## Démarrer BiasChain
 
-Avec Bash et Docker Compose, lance la commande suivante depuis la racine du projet.
+### 1. Exécution conteneurisée (Docker Compose — recommandé)
+
+Le projet est entièrement conteneurisé (`Dockerfile` + `compose.yaml`) avec un nœud **Anvil** (`anvil`), un service de déploiement **Foundry** (`deployer`) et le conteneur Python **BiasChain** (`biaschain`).
 
 ```bash
+# 1. Démarrer Anvil et déployer EnergyMarket.sol sur les 50 comptes
+docker compose --profile market up -d --wait anvil
+docker compose --profile market run --rm deployer
+
+# 2. Exécuter le pipeline de données Ausgrid (Semaine 1)
+docker compose run --rm biaschain python run_pipeline.py --stage all --force
+
+# 3. Lancer la suite complète des tests hors-ligne (données, agents rationnels, conservation)
+docker compose run --rm biaschain
+
+# 4. Rejouer une journée complète sur Anvil avec agents rationnels, appariement automatique et conservation
+docker compose run --rm biaschain python test/test_run_market_day.py \
+  --day 2012-12-01 --auto-match --grid --use-rational-agents --verify-conservation \
+  --output test/results/market_day_2012-12-01_grid.csv
+
+# 5. Générer le graphique de démonstration Semaine 2 et la comparaison des tarifs réseau
+docker compose run --rm biaschain python test/test_adaptive_grid_prices.py
+docker compose run --rm biaschain python biaschain/week2_report.py
+```
+
+### 2. Exécution locale (Linux / macOS / Windows)
+
+```bash
+# Installer toutes les dépendances (blockchain + pipeline données)
+pip install -r requirements.txt
+
+# Démarrer Anvil et déployer EnergyMarket.sol :
+# Linux / macOS (avec Docker) :
 bash scripts/start.sh
+# Windows (PowerShell avec Foundry ou Docker) :
+powershell -ExecutionPolicy Bypass -File scripts/start.ps1
+
+# Pipeline données Ausgrid + tests
+python run_pipeline.py --stage all
+pytest -v data/tests
+python -m unittest discover -s test -p "test_*.py" -v
 ```
 
 ## Comptes rendus hebdomadaires
 
 - [Semaine 1 — Démarrage d’Anvil, publication des premières offres et premier échange](docs/semaines/week-1.md)
-- [Semaine 2 — Données Ausgrid, tests sur Anvil et comparaison des tarifs du réseau](docs/semaines/week-2.md)
+- [Semaine 2 — Données Ausgrid, agents rationnels, conservation et tests sur Anvil](docs/semaines/week-2.md)

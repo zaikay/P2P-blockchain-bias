@@ -18,3 +18,47 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
+
+  deployer:
+    image: ghcr.io/foundry-rs/foundry:v1.7.1
+    depends_on:
+      anvil:
+        condition: service_healthy
+    profiles: ["market"]
+    working_dir: /work
+    volumes:
+      - .:/work
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        mkdir -p .biaschain/forge/src
+        cp contracts/EnergyMarket.sol .biaschain/forge/src/EnergyMarket.sol
+        cd .biaschain/forge
+        forge build --use 0.8.24 --root . --out out
+        creation_bytecode=$$(forge inspect --use 0.8.24 EnergyMarket bytecode)
+        accounts_json=$$(cast rpc --rpc-url http://anvil:8545 eth_accounts)
+        accounts=$$(printf '%s' "$$accounts_json" | tr -d '[]"[:space:]')
+        first_account=$${accounts%%,*}
+        constructor_args=$$(cast abi-encode 'constructor(address[],uint256)' "[$$accounts]" 1000000000)
+        tx_hash=$$(cast send --rpc-url http://anvil:8545 --unlocked --from "$$first_account" --async --create "$${creation_bytecode}$${constructor_args#0x}")
+        address=$$(cast receipt --rpc-url http://anvil:8545 "$$tx_hash" contractAddress)
+        printf '%s\n' "$$address" > ../market-address.txt
+        echo "EnergyMarket deployed at $$address"
+
+  biaschain:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      anvil:
+        condition: service_healthy
+    environment:
+      BIASCHAIN_RPC_URL: http://anvil:8545
+      BIASCHAIN_PROJECT_ROOT: /app/data
+      BIASCHAIN_CONFIG: /app/data/configs/config.yaml
+    volumes:
+      - ./data/data:/app/data/data
+      - ./data/outputs:/app/data/outputs
+      - ./test/results:/app/test/results
+      - ./docs:/app/docs
+      - ./.biaschain:/app/.biaschain
