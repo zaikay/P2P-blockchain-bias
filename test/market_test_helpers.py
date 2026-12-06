@@ -105,6 +105,7 @@ def settle_period(web3, contract, published, matches, *, record_trade=None):
     remaining = {name: offer["quantity_wh"] for name, offer in published.items()}
     settled_households = set()
     local_wh = gas_used = fee_wei = 0
+    settled_trades = []
     for seller, buyer, quantity_wh in matches:
         trade, receipt, transaction = settle_match(web3, contract, published[seller], published[buyer], quantity_wh)
         trade_gas = receipt["gasUsed"]
@@ -129,6 +130,8 @@ def settle_period(web3, contract, published, matches, *, record_trade=None):
         remaining[seller] -= quantity_wh
         remaining[buyer] -= quantity_wh
         settled_households.update((seller, buyer))
+        expected_price = (published[seller]["price_per_wh"] + published[buyer]["price_per_wh"]) // 2
+        settled_trades.append((seller, buyer, quantity_wh, expected_price))
 
     # Relit les quantités restantes sur Anvil après les règlements.
     for name in settled_households:

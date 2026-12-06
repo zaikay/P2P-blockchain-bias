@@ -1,12 +1,26 @@
 import argparse
+import sys
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from uuid import uuid4
 
 from web3 import Web3
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+_TEST_DIR = Path(__file__).resolve().parent
+for _p in (PROJECT_ROOT, _TEST_DIR):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
+
+from biaschain.conservation import (
+    SettledTradeRecord,
+    verify_period_energy_conservation,
+    verify_period_money_conservation,
+)
+from biaschain.households import load_rational_neighbourhood
 from market_test_helpers import build_matches, energy_totals, load_matches, settle_period
 from test_submit_period_offers import (
+    Offer,
     WH_PER_KWH,
     load_household_ids,
     load_market_params,
@@ -33,6 +47,63 @@ def load_day_periods(day):
     return {period_starts[start]: start for start in starts}
 
 
+def build_rational_offers_by_period(periods, scale):
+    """Build per-period Offer objects dynamically using the rational Household agent."""
+    data_outputs = PROJECT_ROOT / "data" / "outputs"
+    processed_dir = PROJECT_ROOT / "data" / "data" / "processed"
+    agents, cons_kwh, gen_kwh, params = load_rational_neighbourhood(data_outputs, processed_dir)
+    local_price = to_credits_per_wh(int(params["local_price_int"]), scale)
+    min_kwh = float(params["min_offer_energy_kwh"])
+
+    offers_by_period = {}
+    profiles_by_period = {}
+    has_solar = {hh_id: agent.has_solar for hh_id, agent in agents.items()}
+
+    for period, slot_start in periods.items():
+        cons_row = cons_kwh.loc[slot_start]
+        gen_row = gen_kwh.loc[slot_start]
+        period_offers = {}
+        surplus_by_hh = {}
+        deficit_by_hh = {}
+        gen_by_hh = {}
+
+        for hh_id, agent in agents.items():
+            c_kwh = float(cons_row[hh_id])
+            g_kwh = float(gen_row[hh_id])
+            net_kwh = g_kwh - c_kwh
+            net_wh = int(round(net_kwh * WH_PER_KWH))
+            active = abs(net_kwh) >= min_kwh and net_wh != 0
+
+            gen_by_hh[hh_id] = int(round(g_kwh * WH_PER_KWH))
+            surplus_by_hh[hh_id] = net_wh if (active and net_wh > 0) else 0
+            deficit_by_hh[hh_id] = -net_wh if (active and net_wh < 0) else 0
+
+            c_wh, g_wh = (0, net_wh) if net_wh >= 0 else (-net_wh, 0)
+            decision = agent.decide_offer(
+                consumption_wh=c_wh,
+                generation_wh=g_wh,
+                expected_local_price_per_wh=local_price,
+            )
+            if decision is not None:
+                limit_price = (
+                    int(params["feed_in_tariff_int"])
+                    if decision.side == "sell"
+                    else int(params["retail_price_int"])
+                )
+                period_offers[hh_id] = Offer(
+                    household_id=hh_id,
+                    operation=decision.side,
+                    quantity_wh=decision.quantity_wh,
+                    limit_price=limit_price,
+                    price_per_wh=decision.price_per_wh,
+                )
+
+        offers_by_period[period] = period_offers
+        profiles_by_period[period] = (surplus_by_hh, deficit_by_hh, gen_by_hh)
+
+    return offers_by_period, profiles_by_period, has_solar
+
+
 def main():
     parser = argparse.ArgumentParser(description="Test one full Ausgrid market day on local Anvil.")
     parser.add_argument("--day", type=date.fromisoformat, help="Simulation date (default: first day in period_map.csv).")
@@ -40,6 +111,8 @@ def main():
     matching.add_argument("--auto-match", action="store_true", help="Choose matching offers automatically by price.")
     matching.add_argument("--matches", type=Path, help="CSV of matches in settlement order: period,seller_id,buyer_id.")
     parser.add_argument("--grid", action="store_true", help="Use simulated grid trading for the leftover energy.")
+    parser.add_argument("--use-rational-agents", action="store_true", help="Generate offers dynamically via rational Household agents instead of offers.csv.")
+    parser.add_argument("--verify-conservation", action="store_true", help="Assert energy and on-chain money conservation for every period.")
     parser.add_argument("--dry-run", action="store_true", help="Check the day and any supplied matches offline.")
     parser.add_argument("--output", type=Path, default=RESULTS_PATH, help="Path to the daily results CSV.")
     args = parser.parse_args()
@@ -51,7 +124,14 @@ def main():
         params = load_market_params()
         scale = params["integer_price_scale"]
         periods = load_day_periods(args.day)
-        offers_by_period = load_offers_by_period(periods, set(household_ids), scale)
+        profiles_by_period = None
+        has_solar = None
+        if args.use_rational_agents or args.verify_conservation:
+            offers_by_period, profiles_by_period, has_solar = build_rational_offers_by_period(periods, scale)
+            if not args.use_rational_agents:
+                offers_by_period = load_offers_by_period(periods, set(household_ids), scale)
+        else:
+            offers_by_period = load_offers_by_period(periods, set(household_ids), scale)
         matches = None
         if args.auto_match:
             matches = build_matches(offers_by_period, params["random_seed"])
@@ -63,7 +143,8 @@ def main():
         raise SystemExit(f"Cannot prepare market day: {error}") from error
 
     offer_count = sum(len(offers) for offers in offers_by_period.values())
-    print(f"Prepared {len(periods)} periods with {offer_count} offers from {len(household_ids)} households.", flush=True)
+    source_label = "rational Household agents" if args.use_rational_agents else "scripted offers.csv"
+    print(f"Prepared {len(periods)} periods with {offer_count} offers from {len(household_ids)} households ({source_label}).", flush=True)
     if args.auto_match:
         print(f"Automatic matching used seed {params['random_seed']}.", flush=True)
     if matches is None:
@@ -82,6 +163,11 @@ def main():
     for period, slot_start in periods.items():
         # Termine la période avant de passer aux offres de la suivante.
         offers = offers_by_period[period]
+        credits_before = (
+            {name: hh.credit_balance() for name, hh in households.items()}
+            if args.verify_conservation
+            else None
+        )
         published = {}
         gas_used = fee_wei = 0
         for name, offer in offers.items():
@@ -104,6 +190,35 @@ def main():
 
         # Le CSV sépare les résultats de publication et le bilan du marché.
         totals = energy_totals(offers.values(), local_wh, args.grid, retail_price, feed_in_price)
+
+        if args.verify_conservation and profiles_by_period is not None and has_solar is not None and credits_before is not None:
+            surplus_by_hh, deficit_by_hh, gen_by_hh = profiles_by_period[period]
+            credits_after = {name: hh.credit_balance() for name, hh in households.items()}
+            settled_records = [
+                SettledTradeRecord(
+                    seller_id=seller,
+                    buyer_id=buyer,
+                    quantity_wh=qty_wh,
+                    price_per_wh=(offers[seller].price_per_wh + offers[buyer].price_per_wh) // 2,
+                )
+                for seller, buyer, qty_wh in period_matches
+            ]
+            verify_period_energy_conservation(
+                surplus_wh_by_hh=surplus_by_hh,
+                deficit_wh_by_hh=deficit_by_hh,
+                has_solar_by_hh=has_solar,
+                generation_wh_by_hh=gen_by_hh,
+                trades=settled_records,
+                grid_enabled=args.grid,
+                grid_import_wh=totals["grid_import_wh"],
+                grid_export_wh=totals["grid_export_wh"],
+            )
+            verify_period_money_conservation(
+                credits_before_by_hh=credits_before,
+                credits_after_p2p_by_hh=credits_after,
+                trades=settled_records,
+            )
+
         if matches is None:
             totals = dict.fromkeys(totals, "")
         append_result(args.output, {
@@ -123,6 +238,8 @@ def main():
         total_local_wh += local_wh
         print(f"Period {period} — {len(published)} offers, {len(period_matches)} trades.", flush=True)
 
+    if args.verify_conservation:
+        print("Energy and on-chain money conservation verified across all 48 periods.", flush=True)
     total_fee_eth = Web3.from_wei(total_fee_wei, "ether")
     print(f"Day total — {total_gas} gas, {total_fee_eth:f} test ETH.")
     if total_local_wh:
