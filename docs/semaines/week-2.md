@@ -63,3 +63,15 @@ Le test a comparé les tarifs fixes et les tarifs variables sur les **48 périod
 | Coût net pour les ménages | **394,59 AUD** | **607,97 AUD** |
 
 Avec cette règle de calcul, le coût net des achats et ventes au réseau a augmenté de **54 %** sur la journée étudiée. [Script de comparaison](../../test/test_adaptive_grid_prices.py) · [Résultats des tarifs par période](../../test/results/adaptive_grid_prices_2012-12-01.csv)
+
+<!-- market-30-days:start -->
+## Résultats partiels de la simulation sur 30 jours
+
+Le lancement a terminé **299 périodes**. Elles couvrent les journées du **1er au 6 décembre 2012** et le **7 décembre jusqu’à 5 h 30**. Sur cette partie, Anvil a enregistré **14 943 offres** et réglé **2 704 échanges entre ménages**. Les achats et ventes au réseau ont été calculés dans Python avec les tarifs fixes.
+
+![Échanges entre ménages le matin, l’après-midi et le soir](../../test/results/market-30-days/3f77bf83096a41b5820458c52b463e21/partial_local_by_time_of_day.png)
+
+![Achats et ventes au réseau par jour](../../test/results/market-30-days/3f77bf83096a41b5820458c52b463e21/partial_grid_by_day.png)
+
+[Bilan des 299 périodes](../../test/results/market-30-days/3f77bf83096a41b5820458c52b463e21/market_periods.csv)
+<!-- market-30-days:end -->
