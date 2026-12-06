@@ -22,9 +22,9 @@ Le traitement des mesures Ausgrid de consommation et de production solaire a ét
 
 *En moyenne sur les 30 jours, le surplus à vendre est le plus élevé autour de midi, tandis que la demande reste supérieure au surplus toute la journée. La zone grise indique l’énergie potentiellement échangeable entre voisins, d’après les mesures Ausgrid.*
 
-## Vérification de 30 minutes
+## Test de 30 minutes sur Anvil
 
-Le script de 30 minutes a préparé **49 achats et 1 vente** pour la période `16`, de 8 h à 8 h 30 le 1er décembre. Cette vérification a utilisé les CSV générés et une connexion Anvil simulée. [Test de 30 minutes](../../test/test_submit_period_offers.py)
+Pour la période `16`, de 8 h à 8 h 30 le 1er décembre, le script a publié **49 offres d’achat et 1 offre de vente** sur Anvil. Il a réglé **7 Wh** pour la paire définie dans le CSV d’essai, puis a relu les quantités restantes dans le contrat. Avec le réseau activé, le bilan calculé dans Python indique **18,952 kWh** à acheter au réseau. [Test de 30 minutes](../../test/test_submit_period_offers.py) · [Paire d’essai](../../test/fixtures/market_day_matches.csv)
 
 ## Test d’une journée sur Anvil
 
@@ -51,3 +51,15 @@ Le script calcule les échanges avec le réseau dans Python, à partir de l’é
 | Vendue au réseau | 30,195 kWh | 0 kWh |
 | Demande non satisfaite | 0 kWh | 1 323,344 kWh |
 | Surplus invendu | 0 kWh | 30,195 kWh |
+
+## Comparaison des tarifs du réseau
+
+Le test a comparé les tarifs fixes et les tarifs variables sur les **48 périodes** du 1er décembre 2012, avec les mêmes offres et quantités que dans le test sur Anvil. La première période utilise les tarifs fixes de **0,30 AUD/kWh** à l’achat et de **0,08 AUD/kWh** à la revente. Ensuite, les deux tarifs sont ajustés selon le rapport entre le prix moyen des offres des 30 minutes précédentes et le prix de référence de **0,19 AUD/kWh**. Chaque offre compte dans la moyenne selon sa quantité d’électricité.
+
+| Sur la journée | Tarifs fixes | Tarifs variables |
+|---|---:|---:|
+| Dépenses pour acheter au réseau | 397,00 AUD | 611,53 AUD |
+| Revenus des ventes au réseau | 2,42 AUD | 3,56 AUD |
+| Coût net pour les ménages | **394,59 AUD** | **607,97 AUD** |
+
+Avec cette règle de calcul, le coût net des achats et ventes au réseau a augmenté de **54 %** sur la journée étudiée. [Script de comparaison](../../test/test_adaptive_grid_prices.py) · [Résultats des tarifs par période](../../test/results/adaptive_grid_prices_2012-12-01.csv)

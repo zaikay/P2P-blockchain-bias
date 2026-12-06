@@ -39,4 +39,4 @@ bash scripts/start.sh
 ## Comptes rendus hebdomadaires
 
 - [Semaine 1 — Démarrage d’Anvil, publication des premières offres et premier échange](docs/semaines/week-1.md)
-- [Semaine 2 — Données Ausgrid, test d’une journée sur Anvil et bilan du réseau électrique](docs/semaines/week-2.md)
+- [Semaine 2 — Données Ausgrid, tests sur Anvil et comparaison des tarifs du réseau](docs/semaines/week-2.md)
