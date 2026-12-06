@@ -1,2 +1,2 @@
 web3==8.0.0
-matplotlib>=3.7
+-r data/requirements.txt

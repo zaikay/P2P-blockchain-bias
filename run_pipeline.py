@@ -7,6 +7,10 @@ import logging
 import sys
 from pathlib import Path
 
+DATA_ROOT = Path(__file__).resolve().parent / "data"
+if (DATA_ROOT / "src").is_dir() and str(DATA_ROOT) not in sys.path:
+    sys.path.insert(0, str(DATA_ROOT))
+
 from src.ausgrid_loader import load_ausgrid_csv
 from src.cleaning import run_cleaning
 from src.config import PipelineConfig, load_config
@@ -140,8 +144,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--config",
         type=Path,
-        default=Path("configs/config.yaml"),
-        help="Path to YAML configuration file (default: configs/config.yaml).",
+        default=DATA_ROOT / "configs" / "config.yaml",
+        help="Path to YAML configuration file (default: data/configs/config.yaml).",
     )
     parser.add_argument(
         "--stage",

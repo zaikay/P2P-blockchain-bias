@@ -1,5 +1,6 @@
 import csv
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -22,9 +23,10 @@ def load_contract():
         raise SystemExit("Run bash scripts/start.sh from the project root first.")
 
     # Vérifie qu'Anvil répond sur le réseau local de test.
-    web3 = Web3(Web3.HTTPProvider("http://127.0.0.1:8545"))
+    rpc_url = os.environ.get("BIASCHAIN_RPC_URL", "http://127.0.0.1:8545")
+    web3 = Web3(Web3.HTTPProvider(rpc_url))
     if not web3.is_connected() or web3.eth.chain_id != 31337:
-        raise SystemExit("The local Anvil network is unavailable.")
+        raise SystemExit(f"The local Anvil network is unavailable at {rpc_url}.")
 
     # Le fichier compilé décrit les fonctions que Python peut appeler.
     artifact = json.loads(artifact_path.read_text(encoding="utf-8"))

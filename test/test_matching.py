@@ -1,4 +1,10 @@
+import sys
 import unittest
+from pathlib import Path
+
+_TEST_DIR = Path(__file__).resolve().parent
+if str(_TEST_DIR) not in sys.path:
+    sys.path.insert(0, str(_TEST_DIR))
 
 from market_test_helpers import build_matches
 from test_submit_period_offers import Offer

@@ -10,8 +10,10 @@ import pytest
 import yaml
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
-if str(_REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(_REPO_ROOT))
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+for _p in (_REPO_ROOT, _PROJECT_ROOT):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
 from src.config import PipelineConfig, load_config
 from tests.fixtures.make_fake_ausgrid import make_fake_ausgrid_csv
