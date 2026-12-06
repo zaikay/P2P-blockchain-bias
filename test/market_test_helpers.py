@@ -98,15 +98,31 @@ def settle_match(web3, contract, seller, buyer, quantity_wh):
     expected_price = (seller["price_per_wh"] + buyer["price_per_wh"]) // 2
     if trade["pricePerWh"] != expected_price or trade["totalCredits"] != expected_price * quantity_wh:
         raise SystemExit(f"Unexpected settlement price for offers {sell_id} and {buy_id}.")
-    return receipt["gasUsed"], receipt["gasUsed"] * receipt["effectiveGasPrice"]
+    return trade, receipt, transaction
 
 
-def settle_period(web3, contract, published, matches):
+def settle_period(web3, contract, published, matches, *, record_trade=None):
     remaining = {name: offer["quantity_wh"] for name, offer in published.items()}
     settled_households = set()
     local_wh = gas_used = fee_wei = 0
     for seller, buyer, quantity_wh in matches:
-        trade_gas, trade_fee = settle_match(web3, contract, published[seller], published[buyer], quantity_wh)
+        trade, receipt, transaction = settle_match(web3, contract, published[seller], published[buyer], quantity_wh)
+        trade_gas = receipt["gasUsed"]
+        trade_fee = trade_gas * receipt["effectiveGasPrice"]
+        if record_trade is not None:
+            record_trade({
+                "seller": seller,
+                "buyer": buyer,
+                "sell_offer_id": trade["sellOfferId"],
+                "buy_offer_id": trade["buyOfferId"],
+                "block_number": receipt["blockNumber"],
+                "quantity_wh": trade["quantityWh"],
+                "price_credits_per_wh": trade["pricePerWh"],
+                "total_credits": trade["totalCredits"],
+                "gas_used": trade_gas,
+                "fee_wei": trade_fee,
+                "transaction_hash": web3.to_hex(transaction),
+            })
         local_wh += quantity_wh
         gas_used += trade_gas
         fee_wei += trade_fee
