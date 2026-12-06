@@ -96,9 +96,9 @@ contract EnergyMarket {
         address buyer = buyOffer.household;
         require(seller != buyer, "Households cannot trade with themselves");
 
-        // Le vendeur fixe le prix de l'échange si l'acheteur accepte de payer au moins ce prix.
-        uint256 tradePricePerWh = (sellOffer.pricePerWh + buyOffer.pricePerWh) / 2;
-        require(buyOffer.pricePerWh >= tradePricePerWh, "Buy price is below sell price");
+        // Vérifie les prix limites, puis calcule leur moyenne en crédits par Wh.
+        require(buyOffer.pricePerWh >= sellOffer.pricePerWh, "Buy price is below sell price");
+        uint256 tradePricePerWh = sellOffer.pricePerWh + (buyOffer.pricePerWh - sellOffer.pricePerWh) / 2;
 
         // On échange la plus petite quantité. Si un ménage vend 2 000 Wh et que
         // l'autre en achète 1 000, on échange 1 000 Wh et il en reste 1 000 à vendre.

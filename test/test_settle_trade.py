@@ -63,7 +63,8 @@ def main():
         raise SystemExit("The buyer's price is below the seller's price.")
 
     expected_quantity = min(sell_quantity, buy_quantity)
-    expected_total = expected_quantity * sell_price
+    expected_price = (sell_price + buy_price) // 2
+    expected_total = expected_quantity * expected_price
 
     # L'acheteur appelle settle et paie les frais d'envoi en ETH de test.
     transaction = contract.functions.settle(sell_id, buy_id).transact({"from": buyer.address})
@@ -101,7 +102,7 @@ def main():
             "seller": seller.address,
             "buyer": buyer.address,
             "quantityWh": expected_quantity,
-            "pricePerWh": sell_price,
+            "pricePerWh": expected_price,
             "totalCredits": expected_total,
         }
         and seller_after - seller_before == expected_total
