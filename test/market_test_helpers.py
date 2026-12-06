@@ -1,4 +1,5 @@
 import csv
+from random import Random
 
 
 def read_csv_rows(path, required_fields=()):
@@ -44,6 +45,42 @@ def load_matches(path, offers_by_period, *, allow_other_periods=False):
     return matches
 
 
+def build_matches(offers_by_period, random_seed):
+    matches = {}
+    for period, offers in offers_by_period.items():
+        # Le tirage départage les prix égaux et ne dépend pas de l'ordre du CSV.
+        shuffled = sorted(offers.values(), key=lambda offer: offer.household_id)
+        Random(f"{random_seed}:{period}").shuffle(shuffled)
+        sellers = sorted(
+            (offer for offer in shuffled if offer.operation == "sell"), key=lambda offer: offer.price_per_wh
+        )
+        buyers = sorted(
+            (offer for offer in shuffled if offer.operation == "buy"), key=lambda offer: -offer.price_per_wh
+        )
+        remaining = {offer.household_id: offer.quantity_wh for offer in shuffled}
+        period_matches = []
+        seller_index = buyer_index = 0
+        while seller_index < len(sellers) and buyer_index < len(buyers):
+            seller = sellers[seller_index]
+            buyer = buyers[buyer_index]
+            if seller.price_per_wh > buyer.price_per_wh:
+                break
+
+            # Une offre partiellement remplie continue avec le ménage suivant.
+            seller_id = seller.household_id
+            buyer_id = buyer.household_id
+            quantity_wh = min(remaining[seller_id], remaining[buyer_id])
+            period_matches.append((seller_id, buyer_id, quantity_wh))
+            remaining[seller_id] -= quantity_wh
+            remaining[buyer_id] -= quantity_wh
+            if remaining[seller_id] == 0:
+                seller_index += 1
+            if remaining[buyer_id] == 0:
+                buyer_index += 1
+        matches[period] = period_matches
+    return matches
+
+
 def settle_match(web3, contract, seller, buyer, quantity_wh):
     sell_id = seller["offer_id"]
     buy_id = buyer["offer_id"]
@@ -58,8 +95,8 @@ def settle_match(web3, contract, seller, buyer, quantity_wh):
     trade = events[0]["args"]
     if (trade["sellOfferId"], trade["buyOfferId"], trade["quantityWh"]) != (sell_id, buy_id, quantity_wh):
         raise SystemExit(f"Unexpected settlement for offers {sell_id} and {buy_id}.")
-    price = trade["pricePerWh"]
-    if not seller["price_per_wh"] <= price <= buyer["price_per_wh"] or trade["totalCredits"] != price * quantity_wh:
+    expected_price = (seller["price_per_wh"] + buyer["price_per_wh"]) // 2
+    if trade["pricePerWh"] != expected_price or trade["totalCredits"] != expected_price * quantity_wh:
         raise SystemExit(f"Unexpected settlement price for offers {sell_id} and {buy_id}.")
     return receipt["gasUsed"], receipt["gasUsed"] * receipt["effectiveGasPrice"]
 

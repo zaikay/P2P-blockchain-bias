@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
-from market_test_helpers import energy_totals, load_matches, read_csv_rows, settle_period
+from market_test_helpers import build_matches, energy_totals, load_matches, read_csv_rows, settle_period
 from test_submit_sell_offer import PROJECT_ROOT, append_result, load_contract, load_households, submit_offer
 
 
@@ -98,13 +98,15 @@ def load_registered_households(web3, contract, household_ids):
 def main():
     parser = argparse.ArgumentParser(description="Submit the Ausgrid offers for one period to local Anvil.")
     parser.add_argument("--period", type=int, default=DEFAULT_PERIOD, help="Period number (default: 16).")
-    parser.add_argument("--matches", type=Path, help="CSV with period,seller_id,buyer_id columns.")
+    matching = parser.add_mutually_exclusive_group()
+    matching.add_argument("--auto-match", action="store_true", help="Choose matching offers automatically by price.")
+    matching.add_argument("--matches", type=Path, help="CSV with period,seller_id,buyer_id columns.")
     parser.add_argument("--grid", action="store_true", help="Use simulated grid trades for the remaining energy.")
     parser.add_argument("--dry-run", action="store_true", help="Check the offers without sending transactions.")
     parser.add_argument("--output-dir", type=Path, default=Path(__file__).resolve().parent / "results")
     args = parser.parse_args()
-    if args.grid and args.matches is None:
-        parser.error("--grid requires --matches.")
+    if args.grid and not args.auto_match and args.matches is None:
+        parser.error("--grid requires --auto-match or --matches.")
 
     try:
         household_ids = load_household_ids()
@@ -115,8 +117,12 @@ def main():
         offers = offers_by_period[args.period].values()
         if not offers:
             raise ValueError(f"No offers found for period {args.period}.")
-        if args.matches is not None:
+        matches = None
+        if args.auto_match:
+            matches = build_matches(offers_by_period, market_params["random_seed"])[args.period]
+        elif args.matches is not None:
             matches = load_matches(args.matches, offers_by_period, allow_other_periods=True)[args.period]
+        if matches is not None:
             retail_price = to_credits_per_wh(market_params["retail_price_int"], price_scale)
             feed_in_price = to_credits_per_wh(market_params["feed_in_tariff_int"], price_scale)
     except (OSError, KeyError, ValueError) as error:
@@ -134,8 +140,12 @@ def main():
     counts = Counter(offer.operation for offer in offers)
     print(f"Period {args.period} ({slot_start}) — {len(households)} households mapped to Anvil accounts.")
     print(f"Checked {counts['buy']} buy offers and {counts['sell']} sell offers.")
-    if args.matches is not None:
+    if args.auto_match:
+        print(f"Automatic matching used seed {market_params['random_seed']}.")
+    if matches is not None:
         print(f"Checked {len(matches)} pairs for settlement.")
+        for seller, buyer, quantity_wh in matches:
+            print(f"{seller} sells {quantity_wh} Wh to {buyer}.")
     # Avec --dry-run, le script s'arrête après les vérifications.
     if args.dry_run:
         return
@@ -164,7 +174,7 @@ def main():
         })
 
     print(f"Results saved to {csv_path}")
-    if args.matches is None:
+    if matches is None:
         return
 
     # Règle les paires reçues et calcule le bilan à partir des Wh restants.

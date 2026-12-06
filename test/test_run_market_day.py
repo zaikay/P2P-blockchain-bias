@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from web3 import Web3
 
-from market_test_helpers import energy_totals, load_matches, settle_period
+from market_test_helpers import build_matches, energy_totals, load_matches, settle_period
 from test_submit_period_offers import (
     WH_PER_KWH,
     load_household_ids,
@@ -32,16 +32,19 @@ def load_day_periods(day):
         raise ValueError(f"Missing half-hour periods for {midnight.date()} in period_map.csv.")
     return {period_starts[start]: start for start in starts}
 
+
 def main():
     parser = argparse.ArgumentParser(description="Test one full Ausgrid market day on local Anvil.")
     parser.add_argument("--day", type=date.fromisoformat, help="Simulation date (default: first day in period_map.csv).")
-    parser.add_argument("--matches", type=Path, help="CSV of matches in settlement order: period,seller_id,buyer_id.")
+    matching = parser.add_mutually_exclusive_group()
+    matching.add_argument("--auto-match", action="store_true", help="Choose matching offers automatically by price.")
+    matching.add_argument("--matches", type=Path, help="CSV of matches in settlement order: period,seller_id,buyer_id.")
     parser.add_argument("--grid", action="store_true", help="Use simulated grid trading for the leftover energy.")
     parser.add_argument("--dry-run", action="store_true", help="Check the day and any supplied matches offline.")
     parser.add_argument("--output", type=Path, default=RESULTS_PATH, help="Path to the daily results CSV.")
     args = parser.parse_args()
-    if args.grid and args.matches is None:
-        parser.error("--grid requires --matches so that grid trading uses the energy left after local settlement.")
+    if args.grid and not args.auto_match and args.matches is None:
+        parser.error("--grid requires --auto-match or --matches.")
 
     try:
         household_ids = load_household_ids()
@@ -49,7 +52,11 @@ def main():
         scale = params["integer_price_scale"]
         periods = load_day_periods(args.day)
         offers_by_period = load_offers_by_period(periods, set(household_ids), scale)
-        matches = load_matches(args.matches, offers_by_period) if args.matches is not None else None
+        matches = None
+        if args.auto_match:
+            matches = build_matches(offers_by_period, params["random_seed"])
+        elif args.matches is not None:
+            matches = load_matches(args.matches, offers_by_period)
         retail_price = to_credits_per_wh(params["retail_price_int"], scale)
         feed_in_price = to_credits_per_wh(params["feed_in_tariff_int"], scale)
     except (OSError, KeyError, ValueError) as error:
@@ -57,11 +64,14 @@ def main():
 
     offer_count = sum(len(offers) for offers in offers_by_period.values())
     print(f"Prepared {len(periods)} periods with {offer_count} offers from {len(household_ids)} households.", flush=True)
+    if args.auto_match:
+        print(f"Automatic matching used seed {params['random_seed']}.", flush=True)
     if matches is None:
-        print("Publication only. Supply --matches to settle trades and calculate the energy balance.", flush=True)
+        print("Publication only. Use --auto-match or --matches to settle trades.", flush=True)
     if args.dry_run:
         if matches is not None:
-            print(f"Checked {sum(map(len, matches.values()))} matches.")
+            local_wh = sum(quantity_wh for pairs in matches.values() for _, _, quantity_wh in pairs)
+            print(f"Checked {sum(map(len, matches.values()))} matches for {local_wh} Wh.")
         return
 
     web3, contract = load_contract()
