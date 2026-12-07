@@ -62,3 +62,23 @@ services:
       - ./test/results:/app/test/results
       - ./docs:/app/docs
       - ./.biaschain:/app/.biaschain
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      anvil:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      BIASCHAIN_RPC_URL: http://anvil:8545
+      BIASCHAIN_PROJECT_ROOT: /app/data
+      BIASCHAIN_CONFIG: /app/data/configs/config.yaml
+    volumes:
+      - ./data/data:/app/data/data
+      - ./data/outputs:/app/data/outputs
+      - ./test/results:/app/test/results
+      - ./.biaschain:/app/.biaschain
+    command: ["python", "run_web.py", "--host", "0.0.0.0", "--port", "8000"]

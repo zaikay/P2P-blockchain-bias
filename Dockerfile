@@ -21,9 +21,11 @@ COPY requirements.txt /app/requirements.txt
 COPY data/requirements.txt /app/data/requirements.txt
 RUN pip install --no-cache-dir -r /app/requirements.txt
 
-# Copy project source, contracts, configs, notebooks, and tests
+# Copy project source, contracts, configs, notebooks, web UI, and tests
 COPY run_pipeline.py /app/run_pipeline.py
+COPY run_web.py /app/run_web.py
 COPY biaschain /app/biaschain
+COPY web /app/web
 COPY contracts /app/contracts
 COPY scripts /app/scripts
 COPY docs /app/docs
@@ -42,6 +44,8 @@ RUN mkdir -p \
     /app/data/outputs/reports \
     /app/test/results \
     /app/.biaschain
+
+EXPOSE 8000
 
 # Default command runs offline unit, parity, rational-agent, and conservation tests
 CMD ["bash", "-c", "pytest -v data/tests && python -m unittest discover -s test -p 'test_*.py' -v"]

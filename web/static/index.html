@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BiasChain — Live P2P Solar Market & Blockchain Explorer</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">BiasChain</div>
+      <div>
+        <h1>P2P Solar Energy Market &amp; Blockchain Simulator</h1>
+        <p>50 Ausgrid Households · Rational Price-Only Baseline · EnergyMarket.sol (Chain 31337)</p>
+      </div>
+    </div>
+    <div class="status-pills">
+      <span id="conservation-pill" class="pill ok">Energy &amp; Zero-Sum Credits Verified</span>
+      <span id="anvil-pill" class="pill warn">Checking Anvil...</span>
+    </div>
+  </header>
+
+  <section class="controls">
+    <div class="ctrl-group">
+      <label for="day-select">Ausgrid Day</label>
+      <select id="day-select"></select>
+    </div>
+
+    <div class="ctrl-group">
+      <label for="preset-select">Simulation Window</label>
+      <select id="preset-select">
+        <option value="demo_midday" selected>Supervisor Demo (08:00–17:30 · 20 periods)</option>
+        <option value="full_day">Full 24h Day (00:00–23:30 · 48 periods)</option>
+      </select>
+    </div>
+
+    <div class="ctrl-group">
+      <label for="fit-input">FiT (cr/Wh)</label>
+      <input id="fit-input" type="number" value="80" min="1" max="299" />
+    </div>
+
+    <div class="ctrl-group">
+      <label for="retail-input">Retail (cr/Wh)</label>
+      <input id="retail-input" type="number" value="300" min="2" max="1000" />
+    </div>
+
+    <div class="ctrl-group">
+      <label for="local-price-input">Expected Local (cr/Wh)</label>
+      <input id="local-price-input" type="number" value="190" min="1" max="1000" />
+    </div>
+
+    <div class="ctrl-group">
+      <label><input id="grid-toggle" type="checkbox" checked /> Grid Fallback</label>
+      <button id="apply-btn">Apply &amp; Reload</button>
+    </div>
+
+    <div class="ctrl-group">
+      <label for="speed-slider">Period Duration: <span id="speed-label">3.0s</span></label>
+      <input id="speed-slider" type="range" min="0.8" max="5.0" step="0.2" value="3.0" />
+    </div>
+
+    <div class="btn-row">
+      <button id="play-btn" class="primary">Play Demo</button>
+      <button id="step-btn">Step +1</button>
+      <button id="reset-btn">Reset</button>
+      <button id="anvil-step-btn" class="anvil-btn" title="Execute the active period directly on running Anvil node">Run Period on Live Anvil</button>
+    </div>
+  </section>
+
+  <section class="kpi-strip">
+    <div class="kpi">
+      <div class="label">Active Period</div>
+      <div id="kpi-period" class="value">--:--</div>
+      <div id="kpi-period-sub" class="sub">Period 0 / 20</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Local P2P Traded</div>
+      <div id="kpi-local" class="value" style="color: var(--p2p)">0.000 kWh</div>
+      <div id="kpi-local-sub" class="sub">0 trades · 0% of surplus</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Grid Import / Export</div>
+      <div id="kpi-grid" class="value" style="color: var(--buy)">0.000 / 0.000</div>
+      <div id="kpi-grid-sub" class="sub">kWh cumulative</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Agent Choices (Now)</div>
+      <div id="kpi-choices" class="value">0 S · 0 B</div>
+      <div id="kpi-choices-sub" class="sub">0 abstained · 0 idle</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Cumulative Gas / ETH</div>
+      <div id="kpi-gas" class="value" style="color: var(--solar)">0</div>
+      <div id="kpi-gas-sub" class="sub">0.000000 test ETH</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Total Credits Check</div>
+      <div id="kpi-credits" class="value" style="color: var(--ok)">50.00B cr</div>
+      <div id="kpi-credits-sub" class="sub">Zero-sum Δ = 0 cr</div>
+    </div>
+  </section>
+
+  <main class="main-grid">
+    <section class="card">
+      <div class="card-header">
+        <h2>Live Neighbourhood Packets &amp; Smart Contract Topology</h2>
+        <div class="legend-inline">
+          <span><i class="dot" style="background: var(--solar)"></i>Solar SELL Offer</span>
+          <span><i class="dot" style="background: var(--buy)"></i>BUY Offer</span>
+          <span><i class="dot" style="background: var(--p2p)"></i>P2P Energy (Wh)</span>
+          <span><i class="dot" style="background: var(--surplus)"></i>Credits Payment</span>
+          <span><i class="dot" style="background: #94a3b8"></i>Grid Fallback</span>
+        </div>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="network-canvas"></canvas>
+        <div id="phase-banner" class="phase-banner">Press "Play Demo" to stream household offers, smart contract settlements, and grid transfers.</div>
+      </div>
+    </section>
+
+    <aside class="card">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="ledger">Transactions &amp; Blocks</button>
+        <button class="tab-btn" data-tab="inspector">Household Choice</button>
+        <button class="tab-btn" data-tab="balances">50-Home Ledger</button>
+      </div>
+
+      <div id="tab-ledger" class="tab-pane active">
+        <div id="anvil-live-banner" class="decision-box" style="display:none; border-color: var(--solar);"></div>
+        <div id="tx-feed"></div>
+      </div>
+
+      <div id="tab-inspector" class="tab-pane">
+        <div class="ctrl-group" style="margin-bottom:10px;">
+          <label for="hh-select">Inspect Household (or click node on graph)</label>
+          <select id="hh-select"></select>
+        </div>
+        <div id="hh-inspector-body"></div>
+        <div class="spark-wrap">
+          <canvas id="hh-sparkline"></canvas>
+        </div>
+      </div>
+
+      <div id="tab-balances" class="tab-pane">
+        <table>
+          <thead>
+            <tr>
+              <th>Home</th>
+              <th>Choice</th>
+              <th>Net (Wh)</th>
+              <th>P2P (Wh)</th>
+              <th>Credits</th>
+              <th>Savings (cr)</th>
+            </tr>
+          </thead>
+          <tbody id="ledger-tbody"></tbody>
+        </table>
+      </div>
+    </aside>
+  </main>
+
+  <section class="bottom-row">
+    <div class="card">
+      <div class="card-header">
+        <h2>Period-by-Period Local P2P vs. Grid Energy (kWh)</h2>
+        <span id="chart-summary" style="color: var(--muted); font-size: 12px;">Click Play or Step to populate the market day</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="energy-chart"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <script src="/app.js"></script>
+</body>
+</html>
