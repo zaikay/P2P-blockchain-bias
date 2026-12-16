@@ -88,6 +88,7 @@ pytest -m anvil -v
 
 ## Documentation
 
+- [User Manual](docs/user_manual.md) — Prerequisites, YAML parameters, CLI usage, and output reference.
 - [Decision Rules (Version 1)](docs/decision_rules.md) — Exact equations, dial definitions, neutral baselines, and nudge mechanisms.
 - [Version 1 Assumptions & Scope Controls](docs/assumptions.md) — Includes the rationale for the 30-minute trading period and model boundaries.
 - [Ausgrid Data Pipeline Details](data/README.md) — Raw data citation, cleaning funnel, and schema documentation.
