@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "biaschain"
+version = "1.0.0"
+description = "Blockchain peer-to-peer solar energy trading testbed with configurable household cognitive biases and nudges."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = [
+    "matplotlib>=3.7",
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "pyarrow>=14.0",
+    "pyyaml>=6.0",
+    "seaborn>=0.13",
+    "web3>=8.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ipykernel>=6.25",
+    "jupyter>=1.0",
+    "nbconvert>=7.0",
+    "nbformat>=5.9",
+    "pytest>=7.4",
+]
+
+[project.scripts]
+biaschain = "biaschain.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["biaschain*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not anvil and not slow'"
+markers = [
+    "anvil: integration tests requiring a live local Anvil Ethereum node",
+    "slow: slow tests such as full Jupyter notebook execution parity",
+]

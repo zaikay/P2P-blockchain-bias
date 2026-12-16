@@ -12,14 +12,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from run_pipeline import main as cli_main
-from src.ausgrid_loader import load_ausgrid_csv
-from src.cleaning import clean_and_window
-from src.config import PipelineConfig
-from src.neighbourhood import build_neighbourhood
-from src.offers import build_offers, validate_offers
-from src.surplus import compute_surplus_deficit
-from src.utils import WH_PER_KWH, sha256_file
+from biaschain.data.pipeline import main as cli_main
+from biaschain.data.ausgrid_loader import load_ausgrid_csv
+from biaschain.data.cleaning import clean_and_window
+from biaschain.data.config import PipelineConfig
+from biaschain.data.neighbourhood import build_neighbourhood
+from biaschain.data.offers import build_offers, validate_offers
+from biaschain.data.surplus import compute_surplus_deficit
+from biaschain.data.utils import WH_PER_KWH, sha256_file
 
 
 def test_offers_integer_threshold_energy_conservation_and_price_rule(
@@ -169,12 +169,13 @@ def test_cli_fails_clearly_when_raw_csv_missing(tmp_path: Path) -> None:
     repo_root = Path(__file__).resolve().parents[1]
     cfg_dir = tmp_path / "configs"
     cfg_dir.mkdir(parents=True)
-    shutil.copy2(repo_root / "configs" / "config.yaml", cfg_dir / "config.yaml")
+    shutil.copy2(repo_root / "data" / "configs" / "config.yaml", cfg_dir / "config.yaml")
 
     exit_code = cli_main(["--config", str(cfg_dir / "config.yaml"), "--stage", "all"])
     assert exit_code != 0
 
 
+@pytest.mark.slow
 def test_headless_pipeline_and_notebook_parity_offers_csv_hash(
     fake_workspace: dict[str, Path],
 ) -> None:
@@ -182,10 +183,8 @@ def test_headless_pipeline_and_notebook_parity_offers_csv_hash(
     repo_root = Path(__file__).resolve().parents[1]
     ws_root = fake_workspace["root"]
 
-    # Make src/ available inside the isolated temp workspace for notebooks
-    shutil.copytree(repo_root / "src", ws_root / "src")
     nb_dir = ws_root / "notebooks"
-    shutil.copytree(repo_root / "notebooks", nb_dir)
+    shutil.copytree(repo_root / "data" / "notebooks", nb_dir)
 
     # 1. Run headless pipeline
     rc = cli_main(["--config", str(fake_workspace["config"]), "--stage", "all", "--force"])
@@ -201,6 +200,7 @@ def test_headless_pipeline_and_notebook_parity_offers_csv_hash(
     env = os.environ.copy()
     env["BIASCHAIN_PROJECT_ROOT"] = str(ws_root)
     env["BIASCHAIN_CONFIG"] = str(fake_workspace["config"])
+    env["PYTHONPATH"] = str(repo_root)
 
     nb_names = [
         "01_data_exploration_and_audit.ipynb",

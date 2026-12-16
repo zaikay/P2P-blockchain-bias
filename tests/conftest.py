@@ -1,22 +1,17 @@
-"""Shared pytest fixtures for BiasChain Student B tests."""
+"""Shared pytest fixtures for BiasChain offline and integration tests."""
 
 from __future__ import annotations
 
-import sys
 from datetime import date
 from pathlib import Path
 
 import pytest
 import yaml
 
-_REPO_ROOT = Path(__file__).resolve().parents[1]
-_PROJECT_ROOT = Path(__file__).resolve().parents[2]
-for _p in (_REPO_ROOT, _PROJECT_ROOT):
-    if str(_p) not in sys.path:
-        sys.path.insert(0, str(_p))
+from biaschain.data.config import PipelineConfig, load_config
+from biaschain.data.synthetic import make_fake_ausgrid_csv
 
-from src.config import PipelineConfig, load_config
-from tests.fixtures.make_fake_ausgrid import make_fake_ausgrid_csv
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture()
@@ -35,8 +30,7 @@ def fake_workspace(tmp_path: Path) -> dict[str, Path]:
 
     cfg_dir = tmp_path / "configs"
     cfg_dir.mkdir(parents=True, exist_ok=True)
-    repo_root = Path(__file__).resolve().parents[1]
-    base_cfg = yaml.safe_load((repo_root / "configs" / "config.yaml").read_text(encoding="utf-8"))
+    base_cfg = yaml.safe_load((REPO_ROOT / "data" / "configs" / "config.yaml").read_text(encoding="utf-8"))
     cfg_path = cfg_dir / "config.yaml"
     cfg_path.write_text(yaml.safe_dump(base_cfg, sort_keys=False), encoding="utf-8")
 

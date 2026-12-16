@@ -16,7 +16,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from src.utils import NATIVE_SLOT_MINUTES, SLOT_LABELS, SLOTS_PER_DAY
+from biaschain.data.utils import NATIVE_SLOT_MINUTES, SLOT_LABELS, SLOTS_PER_DAY
 
 logger = logging.getLogger(__name__)
 

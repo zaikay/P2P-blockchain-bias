@@ -7,11 +7,11 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from src.ausgrid_loader import load_ausgrid_csv, parse_ausgrid_dates, slot_start_timestamps
-from src.cleaning import clean_and_window
-from src.config import PipelineConfig, load_config
-from src.utils import SLOT_LABELS
-from tests.fixtures.make_fake_ausgrid import make_fake_ausgrid_csv
+from biaschain.data.ausgrid_loader import load_ausgrid_csv, parse_ausgrid_dates, slot_start_timestamps
+from biaschain.data.cleaning import clean_and_window
+from biaschain.data.config import PipelineConfig, load_config
+from biaschain.data.synthetic import make_fake_ausgrid_csv
+from biaschain.data.utils import SLOT_LABELS
 
 
 def test_ragged_row_parsing_preserves_na_without_column_shift(tmp_path: Path) -> None:

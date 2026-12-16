@@ -8,9 +8,9 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from src.cleaning import load_cleaned_outputs
-from src.config import PipelineConfig
-from src.utils import ensure_dir
+from biaschain.data.cleaning import load_cleaned_outputs
+from biaschain.data.config import PipelineConfig
+from biaschain.data.utils import ensure_dir
 
 logger = logging.getLogger(__name__)
 

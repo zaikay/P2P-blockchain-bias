@@ -7,9 +7,9 @@ from typing import Any
 
 import pandas as pd
 
-from src.config import PipelineConfig
-from src.neighbourhood import load_neighbourhood_outputs
-from src.utils import ensure_dir
+from biaschain.data.config import PipelineConfig
+from biaschain.data.neighbourhood import load_neighbourhood_outputs
+from biaschain.data.utils import ensure_dir
 
 logger = logging.getLogger(__name__)
 

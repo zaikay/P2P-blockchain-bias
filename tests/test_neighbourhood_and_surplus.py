@@ -7,11 +7,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from src.ausgrid_loader import load_ausgrid_csv
-from src.cleaning import clean_and_window
-from src.config import PipelineConfig, load_config
-from src.neighbourhood import build_neighbourhood
-from src.surplus import compute_surplus_deficit
+from biaschain.data.ausgrid_loader import load_ausgrid_csv
+from biaschain.data.cleaning import clean_and_window
+from biaschain.data.config import PipelineConfig, load_config
+from biaschain.data.neighbourhood import build_neighbourhood
+from biaschain.data.surplus import compute_surplus_deficit
 
 
 def test_neighbourhood_determinism_seed_and_ids(

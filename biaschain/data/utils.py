@@ -42,7 +42,7 @@ def setup_logging(level: int = logging.INFO) -> logging.Logger:
 
 
 def find_project_root(start: Path | str | None = None) -> Path:
-    """Resolve the repository root by walking upward for configs/config.yaml and src/."""
+    """Resolve the data pipeline root by walking upward for configs/config.yaml."""
     env_root = os.environ.get("BIASCHAIN_PROJECT_ROOT")
     if env_root:
         candidate = Path(env_root).resolve()
@@ -54,11 +54,13 @@ def find_project_root(start: Path | str | None = None) -> Path:
         current = current.parent
 
     for parent in (current, *current.parents):
-        if (parent / "configs" / "config.yaml").is_file() and (parent / "src").is_dir():
+        if (parent / "configs" / "config.yaml").is_file():
             return parent
+        if (parent / "data" / "configs" / "config.yaml").is_file():
+            return parent / "data"
 
     raise FileNotFoundError(
-        f"Could not locate project root containing configs/config.yaml and src/ starting from {current}"
+        f"Could not locate project root containing configs/config.yaml starting from {current}"
     )
 
 

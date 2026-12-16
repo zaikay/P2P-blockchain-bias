@@ -1,22 +1,50 @@
-# Paramètres locaux et secrets
+# Secrets and local environment files
 .env
 .env.*
 !.env.example
 !.env.sample
 !.env.template
 
-# python cache
-__pycache__
+# Python build, cache, and virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/
 
-# Outils locaux
-.*/
+# Local Foundry/Anvil runtime state and IDE directories
+.biaschain/
+.vscode/
+.idea/
 
-# Fichiers temporaires
+# Raw Ausgrid data and generated outputs (keep directory structure via .gitkeep)
+data/data/raw/*
+!data/data/raw/.gitkeep
+data/data/processed/*
+!data/data/processed/.gitkeep
+data/outputs/figures/*
+!data/outputs/figures/.gitkeep
+data/outputs/offers/*
+!data/outputs/offers/.gitkeep
+data/outputs/reports/*
+!data/outputs/reports/.gitkeep
+outputs/
+results/
+test/results/
+
+# OS / temporary / reference documents
 .DS_Store
 Thumbs.db
 *.log
 *.swp
-
-# Autres
 *.docx
 *.pdf

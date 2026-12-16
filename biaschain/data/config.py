@@ -13,7 +13,7 @@ from typing import Any
 
 import yaml
 
-from src.utils import NATIVE_SLOT_MINUTES, find_project_root, sha256_bytes
+from biaschain.data.utils import NATIVE_SLOT_MINUTES, find_project_root, sha256_bytes
 
 logger = logging.getLogger(__name__)
 

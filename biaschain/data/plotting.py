@@ -13,11 +13,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from src.cleaning import load_cleaned_outputs
-from src.config import PipelineConfig
-from src.neighbourhood import load_neighbourhood_outputs
-from src.surplus import load_surplus_outputs
-from src.utils import ensure_dir, read_json
+from biaschain.data.cleaning import load_cleaned_outputs
+from biaschain.data.config import PipelineConfig
+from biaschain.data.neighbourhood import load_neighbourhood_outputs
+from biaschain.data.surplus import load_surplus_outputs
+from biaschain.data.utils import ensure_dir, read_json
 
 logger = logging.getLogger(__name__)
 

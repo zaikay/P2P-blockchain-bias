@@ -10,9 +10,9 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from src.ausgrid_loader import load_ausgrid_csv
-from src.config import PipelineConfig
-from src.utils import NATIVE_SLOT_MINUTES, SLOT_LABELS, SLOTS_PER_DAY, ensure_dir, write_json
+from biaschain.data.ausgrid_loader import load_ausgrid_csv
+from biaschain.data.config import PipelineConfig
+from biaschain.data.utils import NATIVE_SLOT_MINUTES, SLOT_LABELS, SLOTS_PER_DAY, ensure_dir, write_json
 
 logger = logging.getLogger(__name__)
 

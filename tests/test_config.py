@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from src.config import (
+from biaschain.data.config import (
     compute_local_price,
     load_config,
     nsw_dst_changeover_dates,
@@ -21,12 +21,12 @@ from src.config import (
 
 def _base_raw_config() -> dict:
     repo_root = Path(__file__).resolve().parents[1]
-    return yaml.safe_load((repo_root / "configs" / "config.yaml").read_text(encoding="utf-8"))
+    return yaml.safe_load((repo_root / "data" / "configs" / "config.yaml").read_text(encoding="utf-8"))
 
 
 def test_load_master_config_succeeds() -> None:
     repo_root = Path(__file__).resolve().parents[1]
-    cfg = load_config(repo_root / "configs" / "config.yaml", project_root=repo_root)
+    cfg = load_config(repo_root / "data" / "configs" / "config.yaml", project_root=repo_root / "data")
     assert cfg.simulation.random_seed == 42
     assert cfg.slot_minutes == 30
     assert cfg.trading.local_price_aud_per_kwh == pytest.approx(0.19)

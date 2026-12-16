@@ -10,10 +10,10 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from src.config import PipelineConfig
-from src.neighbourhood import load_neighbourhood_outputs
-from src.surplus import load_surplus_outputs
-from src.utils import OFFER_SCHEMA_VERSION, WH_PER_KWH, ensure_dir, read_json, write_json
+from biaschain.data.config import PipelineConfig
+from biaschain.data.neighbourhood import load_neighbourhood_outputs
+from biaschain.data.surplus import load_surplus_outputs
+from biaschain.data.utils import OFFER_SCHEMA_VERSION, WH_PER_KWH, ensure_dir, read_json, write_json
 
 logger = logging.getLogger(__name__)
 
