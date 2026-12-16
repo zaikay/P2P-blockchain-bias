@@ -29,6 +29,7 @@ env/
 # Raw Ausgrid data and generated outputs (keep directory structure via .gitkeep)
 data/data/raw/*
 !data/data/raw/.gitkeep
+!data/data/raw/Solar home 2012-2013.csv
 data/data/processed/*
 !data/data/processed/.gitkeep
 data/outputs/figures/*
@@ -41,10 +42,11 @@ outputs/
 results/
 test/results/
 
-# OS / temporary / reference documents
+# OS / temporary / reference documents / private study notes
 .DS_Store
 Thumbs.db
 *.log
 *.swp
 *.docx
 *.pdf
+local_notes/
