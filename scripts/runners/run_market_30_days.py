@@ -8,23 +8,27 @@ from tempfile import NamedTemporaryFile
 from time import monotonic
 from uuid import uuid4
 
-from market_test_helpers import build_matches, energy_totals, settle_period
-from test_adaptive_grid_prices import adaptive_prices, average_offer_price
-from test_run_market_day import PERIOD_MINUTES, PERIODS_PER_DAY
-from test_submit_period_offers import (
+from biaschain.market.chain import (
+    PROJECT_ROOT,
     WH_PER_KWH,
+    load_contract,
     load_household_ids,
     load_market_params,
     load_offers_by_period,
     load_period_starts,
     load_registered_households,
+    submit_offer,
     to_credits_per_wh,
 )
-from test_submit_sell_offer import PROJECT_ROOT, load_contract, submit_offer
+from biaschain.market.matching import build_matches
+from biaschain.market.settlement import energy_totals, settle_period
+
+PERIOD_MINUTES = 30
+PERIODS_PER_DAY = 48
 
 
 DAYS = 30
-RESULTS_ROOT = PROJECT_ROOT / "test" / "results" / "market-30-days"
+RESULTS_ROOT = PROJECT_ROOT / "outputs" / "market-30-days"
 WEEK_REPORT = PROJECT_ROOT / "docs" / "semaines" / "week-2.md"
 REPORT_START = "<!-- market-30-days:start -->"
 REPORT_END = "<!-- market-30-days:end -->"
@@ -127,9 +131,6 @@ def run_market(web3, contract, households, periods, offers_by_period, matches, *
             }
             offers = offers_by_period[period]
             retail_price, feed_in_price = base_prices
-            if pricing == "adaptive":
-                retail_price, feed_in_price = adaptive_prices(previous_average, *base_prices)
-                previous_average = average_offer_price(offers.values())
 
             # Envoie les offres une par une et garde leur reçu pour l'analyse des frais.
             published = {}
@@ -305,10 +306,8 @@ def update_week_report(report, run_dir, daily_totals, duration, pricing, by_time
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Simule 30 jours d'échanges entre ménages et avec le réseau.")
-    parser.add_argument("--grid-pricing", choices=("fixed", "adaptive"), default="fixed",
-                        help="Tarifs du réseau. fixed par défaut, adaptive selon les offres précédentes.")
-    parser.add_argument("--dry-run", action="store_true", help="Vérifie les données et le matching hors chaîne.")
+    parser = argparse.ArgumentParser(description="Simulate 30 days of local P2P and grid trading.")
+    parser.add_argument("--dry-run", action="store_true", help="Validate data and matching off-chain.")
     args = parser.parse_args()
 
     try:
@@ -343,10 +342,10 @@ def main():
     print(f"Résultats dans {run_dir}", flush=True)
     daily_totals, duration = run_market(
         web3, contract, households, periods, offers, matches,
-        run_dir=run_dir, base_prices=base_prices, pricing=args.grid_pricing, seed=seed,
+        run_dir=run_dir, base_prices=base_prices, pricing="fixed", seed=seed,
     )
     by_time, _, daily_grid = save_charts(plt, run_dir, daily_totals)
-    update_week_report(WEEK_REPORT, run_dir, daily_totals, duration, args.grid_pricing, by_time, daily_grid)
+    update_week_report(WEEK_REPORT, run_dir, daily_totals, duration, "fixed", by_time, daily_grid)
     print(f"Simulation terminée en {duration}. Compte rendu mis à jour dans {WEEK_REPORT}.", flush=True)
 
 

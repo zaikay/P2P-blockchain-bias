@@ -4,7 +4,9 @@ from pathlib import Path
 from web3 import Web3
 from web3.exceptions import TransactionNotFound
 
-from test_submit_sell_offer import append_result, load_contract, load_households
+from biaschain.market.chain import append_result, load_contract, load_households
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 def load_offer_pair(results_dir):
@@ -53,7 +55,7 @@ def verify_offer(web3, contract, household, row, side):
 
 
 def main():
-    results_dir = Path(__file__).resolve().parent / "results"
+    results_dir = PROJECT_ROOT / "outputs"
     run_id, sell_row, buy_row = load_offer_pair(results_dir)
     web3, contract = load_contract()
     seller, buyer = load_households(web3, contract, ("A", "B"))

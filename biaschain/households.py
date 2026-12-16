@@ -135,33 +135,47 @@ class Household:
             min_offer_wh=self.min_offer_wh,
         )
 
-    def submit_decision(self, decision: OfferDecision | None):
+    def submit_decision(self, decision: OfferDecision | None, *, period: int = 0):
         """Submit an OfferDecision on-chain via EnergyMarket.sol."""
         if decision is None:
             return None
         if decision.side == "buy":
-            return self.submit_buy_offer(decision.quantity_wh, decision.price_per_wh)
+            return self.submit_buy_offer(decision.quantity_wh, decision.price_per_wh, period=period)
         if decision.side == "sell":
-            return self.submit_sell_offer(decision.quantity_wh, decision.price_per_wh)
+            return self.submit_sell_offer(decision.quantity_wh, decision.price_per_wh, period=period)
         raise ValueError(f"Unsupported offer side: {decision.side!r}")
 
-    # Le contrat utilise 0 pour un achat et 1 pour une vente.
-    def submit_buy_offer(self, quantity_wh: int, max_price_per_wh: int):
-        return self._submit_offer(0, quantity_wh, max_price_per_wh)
+    # Contract uses 0 for buy and 1 for sell.
+    def submit_buy_offer(self, quantity_wh: int, max_price_per_wh: int, *, period: int = 0):
+        return self._submit_offer(0, quantity_wh, max_price_per_wh, period=period)
 
-    def submit_sell_offer(self, quantity_wh: int, price_per_wh: int):
-        return self._submit_offer(1, quantity_wh, price_per_wh)
+    def submit_sell_offer(self, quantity_wh: int, price_per_wh: int, *, period: int = 0):
+        return self._submit_offer(1, quantity_wh, price_per_wh, period=period)
 
-    # Lit le solde directement dans EnergyMarket au bloc demandé.
+    def opt_in(self):
+        if self._contract is None or self.address is None:
+            raise RuntimeError(f"Household {self.name} is not connected to an on-chain contract.")
+        return self._contract.functions.optIn().transact({"from": self.address})
+
+    def opt_out(self):
+        if self._contract is None or self.address is None:
+            raise RuntimeError(f"Household {self.name} is not connected to an on-chain contract.")
+        return self._contract.functions.optOut().transact({"from": self.address})
+
+    def is_enrolled(self, block_identifier="latest") -> bool:
+        if self._contract is None or self.address is None:
+            raise RuntimeError(f"Household {self.name} is not connected to an on-chain contract.")
+        return bool(self._contract.functions.enrolled(self.address).call(block_identifier=block_identifier))
+
     def credit_balance(self, block_identifier="latest") -> int:
         if self._contract is None or self.address is None:
             raise RuntimeError(f"Household {self.name} is not connected to an on-chain contract.")
         return self._contract.functions.creditsOf(self.address).call(block_identifier=block_identifier)
 
-    def _submit_offer(self, side: int, quantity_wh: int, price_per_wh: int):
+    def _submit_offer(self, side: int, quantity_wh: int, price_per_wh: int, *, period: int = 0):
         if self._contract is None or self.address is None:
             raise RuntimeError(f"Household {self.name} is not connected to an on-chain contract.")
-        return self._contract.functions.submitOffer(side, quantity_wh, price_per_wh).transact(
+        return self._contract.functions.submitOffer(period, side, quantity_wh, price_per_wh).transact(
             {"from": self.address}
         )
 

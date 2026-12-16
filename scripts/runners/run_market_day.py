@@ -6,11 +6,7 @@ from uuid import uuid4
 
 from web3 import Web3
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-_TEST_DIR = Path(__file__).resolve().parent
-for _p in (PROJECT_ROOT, _TEST_DIR):
-    if str(_p) not in sys.path:
-        sys.path.insert(0, str(_p))
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 from biaschain.conservation import (
     SettledTradeRecord,
@@ -18,23 +14,25 @@ from biaschain.conservation import (
     verify_period_money_conservation,
 )
 from biaschain.households import load_rational_neighbourhood
-from market_test_helpers import build_matches, energy_totals, load_matches, settle_period
-from test_submit_period_offers import (
-    Offer,
+from biaschain.market.chain import (
     WH_PER_KWH,
+    append_result,
+    load_contract,
     load_household_ids,
     load_market_params,
     load_offers_by_period,
     load_period_starts,
     load_registered_households,
+    submit_offer,
     to_credits_per_wh,
 )
-from test_submit_sell_offer import append_result, load_contract, submit_offer
+from biaschain.market.matching import Offer, build_matches, load_matches
+from biaschain.market.settlement import energy_totals, settle_period
 
 
 PERIODS_PER_DAY = 48
 PERIOD_MINUTES = 30
-RESULTS_PATH = Path(__file__).resolve().parent / "results" / "market_day.csv"
+RESULTS_PATH = PROJECT_ROOT / "outputs" / "market_day.csv"
 
 
 def load_day_periods(day):

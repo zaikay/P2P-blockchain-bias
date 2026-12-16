@@ -73,7 +73,7 @@ if [[ -f "$address_file" ]]; then
 fi
 
 # Le premier compte déploie le contrat et inscrit tous les ménages avec leurs crédits de départ.
-constructor_args=$(cast_anvil abi-encode 'constructor(address[],uint256)' "[$accounts]" "$initial_credits")
+constructor_args=$(cast_anvil abi-encode 'constructor(address[],uint256,uint8,uint8,uint256,uint256)' "[$accounts]" "$initial_credits" 1 0 190 190)
 transaction_hash=$(cast_anvil send --rpc-url "$rpc_url" --unlocked --from "${household_accounts[0]}" \
     --async --create "${creation_bytecode}${constructor_args#0x}")
 address=$(cast_anvil receipt --rpc-url "$rpc_url" "$transaction_hash" contractAddress)

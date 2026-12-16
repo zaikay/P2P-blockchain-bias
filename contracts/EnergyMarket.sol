@@ -1,124 +1,242 @@
 // SPDX-License-Identifier: MIT
-// Le contrat utilise Solidity 0.8.24 ou une version plus récente de la série 0.8.
 pragma solidity ^0.8.24;
 
-// Contrat qui enregistre les offres et règle les échanges d'énergie.
+/// @title EnergyMarket
+/// @notice Peer-to-peer local solar energy market with household enrolment, configurable pricing,
+///         period-scoped offers, and on-chain daily transparency metrics.
 contract EnergyMarket {
-    // 0 veut dire achat. 1 veut dire vente.
     enum Side {
         Buy,
         Sell
     }
 
-    // Une offre indique qui achète ou vend, la quantité restante et le prix de 1 Wh.
+    enum DefaultEnrolment {
+        OptIn,
+        OptOut
+    }
+
+    enum PricingMode {
+        PairMidpoint,
+        Fixed
+    }
+
     struct Offer {
         address household;
         Side side;
         uint256 remainingWh;
         uint256 pricePerWh;
+        uint256 period;
     }
 
-    // Indique si une adresse est inscrite comme ménage.
+    struct DailyStats {
+        uint256 enrolledCount;
+        uint256 totalHouseholds;
+        uint256 enrolledShareBps;
+        uint256 avgLocalPricePerWh;
+        bool published;
+    }
+
+    address public immutable deployer;
+    DefaultEnrolment public immutable defaultEnrolment;
+    PricingMode public immutable pricingMode;
+    uint256 public immutable fixedPricePerWh;
+    uint256 public immutable totalHouseholds;
+
+    uint256 public enrolledCount;
+    uint256 public lastLocalPricePerWh;
+    uint256 public currentDayLocalWh;
+    uint256 public currentDayLocalCredits;
+
     mapping(address => bool) public isHousehold;
-    // Nombre de crédits dont dispose chaque ménage.
+    mapping(address => bool) public enrolled;
     mapping(address => uint256) public creditsOf;
-    // Liste des offres. La première a le numéro 0, la suivante le numéro 1.
+    mapping(uint256 => DailyStats) public dailyStats;
     Offer[] public offers;
 
-    // Message enregistré sur la chaîne quand un ménage envoie une offre.
+    event EnrolmentChanged(address indexed household, bool enrolled);
     event OfferSubmitted(
         uint256 indexed offerId,
+        uint256 indexed period,
         address indexed household,
         Side side,
         uint256 quantityWh,
         uint256 pricePerWh
     );
-    // Message enregistré sur la chaîne quand un échange est terminé.
     event TradeSettled(
         uint256 indexed sellOfferId,
         uint256 indexed buyOfferId,
-        address indexed seller,
+        uint256 indexed period,
+        address seller,
         address buyer,
         uint256 quantityWh,
         uint256 pricePerWh,
         uint256 totalCredits
     );
+    event DailyStatsPublished(
+        uint256 indexed day,
+        uint256 enrolledCount,
+        uint256 totalHouseholds,
+        uint256 enrolledShareBps,
+        uint256 avgLocalPricePerWh
+    );
 
-    // Au démarrage, on donne les adresses des ménages et leurs crédits de départ.
-    constructor(address[] memory households, uint256 initialCredits) {
+    constructor(
+        address[] memory households,
+        uint256 initialCredits,
+        DefaultEnrolment _defaultEnrolment,
+        PricingMode _pricingMode,
+        uint256 _fixedPricePerWh,
+        uint256 _initialLocalPricePerWh
+    ) {
         require(households.length >= 2, "At least two households are required");
         require(initialCredits > 0, "Initial credits must be positive");
-        // Vérifie qu'un seul compte pourrait contenir tous les crédits.
         require(initialCredits <= type(uint256).max / households.length, "Total credits exceed limit");
+        require(_initialLocalPricePerWh > 0, "Initial local price must be positive");
+        if (_pricingMode == PricingMode.Fixed) {
+            require(_fixedPricePerWh > 0, "Fixed price must be positive");
+        }
 
-        // Inscrit chaque adresse une seule fois et lui donne ses crédits de départ.
+        deployer = msg.sender;
+        defaultEnrolment = _defaultEnrolment;
+        pricingMode = _pricingMode;
+        fixedPricePerWh = _fixedPricePerWh;
+        totalHouseholds = households.length;
+        lastLocalPricePerWh = _initialLocalPricePerWh;
+
+        bool startEnrolled = (_defaultEnrolment == DefaultEnrolment.OptOut);
         for (uint256 i; i < households.length; ++i) {
             address household = households[i];
             require(household != address(0) && !isHousehold[household], "Invalid or duplicate household");
             isHousehold[household] = true;
             creditsOf[household] = initialCredits;
+            if (startEnrolled) {
+                enrolled[household] = true;
+            }
+        }
+        enrolledCount = startEnrolled ? households.length : 0;
+    }
+
+    function optIn() external {
+        require(isHousehold[msg.sender], "Unknown household");
+        if (!enrolled[msg.sender]) {
+            enrolled[msg.sender] = true;
+            ++enrolledCount;
+            emit EnrolmentChanged(msg.sender, true);
         }
     }
 
-    // Le prix est en crédits par Wh. L'acheteur donne son maximum et le vendeur son prix demandé.
-    function submitOffer(Side side, uint256 quantityWh, uint256 pricePerWh) external returns (uint256 offerId) {
-        // msg.sender est le compte qui a envoyé l'offre. Il doit être inscrit.
+    function optOut() external {
         require(isHousehold[msg.sender], "Unknown household");
+        if (enrolled[msg.sender]) {
+            enrolled[msg.sender] = false;
+            --enrolledCount;
+            emit EnrolmentChanged(msg.sender, false);
+        }
+    }
+
+    function enrolledShareBps() external view returns (uint256) {
+        return (enrolledCount * 10_000) / totalHouseholds;
+    }
+
+    function submitOffer(
+        uint256 period,
+        Side side,
+        uint256 quantityWh,
+        uint256 pricePerWh
+    ) external returns (uint256 offerId) {
+        require(isHousehold[msg.sender], "Unknown household");
+        require(enrolled[msg.sender], "Household not enrolled");
         require(quantityWh > 0, "Quantity must be positive");
         require(pricePerWh > 0, "Price must be positive");
 
-        // L'acheteur doit pouvoir payer toute la quantité au prix qu'il a indiqué.
         if (side == Side.Buy) {
-            require(quantityWh <= creditsOf[msg.sender] / pricePerWh, "Insufficient credits");
+            uint256 effectivePrice = pricingMode == PricingMode.Fixed ? fixedPricePerWh : pricePerWh;
+            require(quantityWh <= creditsOf[msg.sender] / effectivePrice, "Insufficient credits");
         }
 
-        // Si la liste contient déjà 2 offres, la suivante prend le numéro 2.
         offerId = offers.length;
-        offers.push(Offer({household: msg.sender, side: side, remainingWh: quantityWh, pricePerWh: pricePerWh}));
-        // Le script Python retrouve le numéro de l'offre dans le reçu de la transaction.
-        emit OfferSubmitted(offerId, msg.sender, side, quantityWh, pricePerWh);
+        offers.push(
+            Offer({
+                household: msg.sender,
+                side: side,
+                remainingWh: quantityWh,
+                pricePerWh: pricePerWh,
+                period: period
+            })
+        );
+        emit OfferSubmitted(offerId, period, msg.sender, side, quantityWh, pricePerWh);
     }
 
-    // On donne le numéro de la vente et celui de l'achat pour régler l'échange.
     function settle(uint256 sellOfferId, uint256 buyOfferId) external {
-        // Vérifie que les deux offres existent.
         require(sellOfferId < offers.length && buyOfferId < offers.length, "Unknown offer");
 
-        // Avec storage, les changements apportés aux offres sont gardés sur la chaîne.
         Offer storage sellOffer = offers[sellOfferId];
         Offer storage buyOffer = offers[buyOfferId];
-        // Il faut une vente et un achat avec des Wh encore disponibles.
         require(sellOffer.side == Side.Sell && buyOffer.side == Side.Buy, "Expected a sell and a buy offer");
         require(sellOffer.remainingWh > 0 && buyOffer.remainingWh > 0, "Offer already filled");
+        require(sellOffer.period == buyOffer.period, "Offers from different periods");
 
-        // L'acheteur et le vendeur doivent être deux ménages différents.
         address seller = sellOffer.household;
         address buyer = buyOffer.household;
         require(seller != buyer, "Households cannot trade with themselves");
 
-        // Vérifie les prix limites, puis calcule leur moyenne en crédits par Wh.
-        require(buyOffer.pricePerWh >= sellOffer.pricePerWh, "Buy price is below sell price");
-        uint256 tradePricePerWh = sellOffer.pricePerWh + (buyOffer.pricePerWh - sellOffer.pricePerWh) / 2;
+        uint256 tradePricePerWh;
+        if (pricingMode == PricingMode.PairMidpoint) {
+            require(buyOffer.pricePerWh >= sellOffer.pricePerWh, "Buy price is below sell price");
+            tradePricePerWh = sellOffer.pricePerWh + (buyOffer.pricePerWh - sellOffer.pricePerWh) / 2;
+        } else {
+            tradePricePerWh = fixedPricePerWh;
+        }
 
-        // On échange la plus petite quantité. Si un ménage vend 2 000 Wh et que
-        // l'autre en achète 1 000, on échange 1 000 Wh et il en reste 1 000 à vendre.
         uint256 quantityWh = sellOffer.remainingWh < buyOffer.remainingWh
             ? sellOffer.remainingWh
             : buyOffer.remainingWh;
 
-        // Vérifie que l'acheteur a encore assez de crédits pour payer l'échange.
         require(quantityWh <= creditsOf[buyer] / tradePricePerWh, "Insufficient credits");
-        // Le prix total est la quantité échangée multipliée par le prix de 1 Wh.
         uint256 totalCredits = quantityWh * tradePricePerWh;
 
-        // Retire la quantité échangée des deux offres.
         sellOffer.remainingWh -= quantityWh;
         buyOffer.remainingWh -= quantityWh;
-        // Enlève les crédits à l'acheteur et les ajoute au vendeur.
         creditsOf[buyer] -= totalCredits;
         creditsOf[seller] += totalCredits;
 
-        // Le script Python pourra lire ce message et afficher l'échange.
-        emit TradeSettled(sellOfferId, buyOfferId, seller, buyer, quantityWh, tradePricePerWh, totalCredits);
+        currentDayLocalWh += quantityWh;
+        currentDayLocalCredits += totalCredits;
+
+        emit TradeSettled(
+            sellOfferId,
+            buyOfferId,
+            sellOffer.period,
+            seller,
+            buyer,
+            quantityWh,
+            tradePricePerWh,
+            totalCredits
+        );
+    }
+
+    function publishDailyStats(uint256 day)
+        external
+        returns (uint256 enrolledShareBps_, uint256 avgLocalPricePerWh_)
+    {
+        require(msg.sender == deployer || isHousehold[msg.sender], "Unauthorized");
+        require(!dailyStats[day].published, "Day already published");
+
+        enrolledShareBps_ = (enrolledCount * 10_000) / totalHouseholds;
+        avgLocalPricePerWh_ = currentDayLocalWh > 0 ? (currentDayLocalCredits / currentDayLocalWh) : lastLocalPricePerWh;
+
+        lastLocalPricePerWh = avgLocalPricePerWh_;
+        currentDayLocalWh = 0;
+        currentDayLocalCredits = 0;
+
+        dailyStats[day] = DailyStats({
+            enrolledCount: enrolledCount,
+            totalHouseholds: totalHouseholds,
+            enrolledShareBps: enrolledShareBps_,
+            avgLocalPricePerWh: avgLocalPricePerWh_,
+            published: true
+        });
+
+        emit DailyStatsPublished(day, enrolledCount, totalHouseholds, enrolledShareBps_, avgLocalPricePerWh_);
     }
 }

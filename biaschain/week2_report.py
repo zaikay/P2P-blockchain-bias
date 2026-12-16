@@ -59,8 +59,13 @@ def summarize_and_plot_market_day(
     gas_per_local_kwh = (total_gas / total_local_kwh) if total_local_kwh > 0 else None
     eth_per_local_kwh = (total_fee_eth / total_local_kwh) if total_local_kwh > 0 else None
 
+    try:
+        source_csv_str = results_csv.resolve().relative_to(PROJECT_ROOT.resolve()).as_posix()
+    except ValueError:
+        source_csv_str = results_csv.name
+
     metrics = {
-        "source_csv": str(results_csv),
+        "source_csv": source_csv_str,
         "n_periods": len(rows),
         "offers_total": total_offers,
         "trades_total": total_trades,

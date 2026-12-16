@@ -52,7 +52,7 @@ artifact = json.loads(Path('.biaschain/forge/out/EnergyMarket.sol/EnergyMarket.j
 accounts = w3.eth.accounts
 assert len(accounts) == 50, f'Expected 50 accounts, got {len(accounts)}'
 Contract = w3.eth.contract(abi=artifact['abi'], bytecode=artifact['bytecode']['object'])
-tx_hash = Contract.constructor(accounts, 1_000_000_000).transact({'from': accounts[0]})
+tx_hash = Contract.constructor(accounts, 1_000_000_000, 1, 0, 190, 190).transact({'from': accounts[0]})
 receipt = w3.eth.wait_for_transaction_receipt(tx_hash)
 assert receipt['status'] == 1, 'Contract deployment failed'
 addr = receipt['contractAddress']

@@ -1,0 +1,51 @@
+name: demo_loss_aversion_framing
+description: >
+  Sweep loss aversion weight lambda with solar share tuned (35/50) and
+  reference price r=0.26 > p=0.19 so sell-side biases show clear effects.
+data:
+  source: synthetic
+  time_resolution: "30min"
+  synthetic_customers: 65
+  synthetic_seed: 123
+neighbourhood:
+  start_date: "2012-12-01"
+  end_date: "2012-12-02"
+  n_solar_households: 35
+  n_non_solar_households: 15
+market:
+  feed_in_tariff_aud_per_kwh: 0.08
+  retail_price_aud_per_kwh: 0.30
+  pricing_mode: pair_midpoint
+  fixed_price_aud_per_kwh: 0.19
+  default_enrolment: opt_in
+  review_period_days: 1
+  initial_local_price_aud_per_kwh: 0.26
+  expected_local_price_aud_per_kwh: 0.19
+  min_offer_energy_kwh: 0.001
+  currency: AUD
+  integer_price_scale: 1000
+  initial_credits: 1000000000
+  grid_enabled: true
+population:
+  - name: loss_averse
+    share: 1.0
+    biases:
+      loss_aversion_lambda: 1.0
+nudges:
+  neighbour_comparison_k: 1.0
+  loss_framing_phi: 0.0
+execution:
+  backend: python
+  rpc_url: "http://127.0.0.1:8545"
+  seeds: [42, 43]
+  output_dir: outputs/demo_loss_aversion_framing
+  generate_plots: true
+  verify_conservation: true
+sweep:
+  parameter: loss_aversion_lambda
+  values: [1.0, 1.5, 2.0, 2.5, 3.0, 4.0]
+  nudge_parameter: loss_framing_phi
+  nudge_off_value: 0.0
+  nudge_on_value: 0.6
+  title: "Loss Aversion vs. Loss Framing Nudge"
+  xlabel: "Loss Aversion Weight (lambda)"

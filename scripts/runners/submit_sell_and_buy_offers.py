@@ -1,7 +1,9 @@
 from pathlib import Path
 from uuid import uuid4
 
-from test_submit_sell_offer import append_result, load_contract, load_households, submit_offer
+from biaschain.market.chain import append_result, load_contract, load_households, submit_offer
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 def main():
@@ -33,7 +35,7 @@ def main():
         },
     ]
 
-    csv_path = Path(__file__).resolve().parent / "results" / "submit_sell_and_buy_offers.csv"
+    csv_path = PROJECT_ROOT / "outputs" / "submit_sell_and_buy_offers.csv"
     # Les trois lignes d'un même test auront le même identifiant.
     run_id = uuid4().hex
 

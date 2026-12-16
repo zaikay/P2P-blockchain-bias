@@ -5,94 +5,24 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
-from market_test_helpers import build_matches, energy_totals, load_matches, read_csv_rows, settle_period
-from test_submit_sell_offer import PROJECT_ROOT, append_result, load_contract, load_households, submit_offer
+from biaschain.market.chain import (
+    OFFER_SIDES,
+    PROJECT_ROOT,
+    WH_PER_KWH,
+    append_result,
+    load_contract,
+    load_household_ids,
+    load_market_params,
+    load_offers_by_period,
+    load_period_starts,
+    load_registered_households,
+    submit_offer,
+    to_credits_per_wh,
+)
+from biaschain.market.matching import build_matches, load_matches
+from biaschain.market.settlement import energy_totals, settle_period
 
-
-DATA_OUTPUTS = PROJECT_ROOT / "data" / "outputs"
-HOUSEHOLD_COUNT = 50
-# La période 16 va de 8 h à 8 h 30 et contient des achats et une vente.
 DEFAULT_PERIOD = 16
-CREDITS_PER_AUD = 1_000_000
-WH_PER_KWH = 1_000
-# Le contrat utilise 0 pour un achat et 1 pour une vente.
-OFFER_SIDES = {"buy": 0, "sell": 1}
-
-
-@dataclass(frozen=True)
-class Offer:
-    household_id: str
-    operation: str
-    quantity_wh: int
-    limit_price: int
-    price_per_wh: int
-
-
-def load_household_ids():
-    # Lit les 50 identifiants du quartier dans l'ordre du fichier.
-    manifest = DATA_OUTPUTS / "reports" / "neighbourhood_manifest.csv"
-    household_ids = [row["household_id"] for row in read_csv_rows(manifest)]
-    if len(household_ids) != HOUSEHOLD_COUNT or len(set(household_ids)) != HOUSEHOLD_COUNT or "" in household_ids:
-        raise ValueError(f"Expected {HOUSEHOLD_COUNT} distinct household IDs in {manifest.name}.")
-    return household_ids
-
-
-def load_market_params():
-    # Les paramètres indiquent comment le prix par kWh est écrit dans le CSV.
-    params_path = DATA_OUTPUTS / "offers" / "market_params.json"
-    market_params = json.loads(params_path.read_text(encoding="utf-8"))
-    price_scale = market_params["integer_price_scale"]
-    if market_params["currency"] != "AUD" or type(price_scale) is not int or price_scale <= 0:
-        raise ValueError("Expected prices in AUD with a positive integer scale.")
-    return market_params
-
-
-def to_credits_per_wh(limit_price, price_scale):
-    # Un crédit vaut 0,000001 AUD. Avec l'échelle du CSV, 300 signifie
-    # 0,30 AUD par kWh, soit 300 crédits par Wh.
-    price_per_wh, remainder = divmod(limit_price * CREDITS_PER_AUD, price_scale * WH_PER_KWH)
-    if price_per_wh <= 0 or remainder:
-        raise ValueError(f"Price {limit_price} cannot be expressed in positive whole credits per Wh.")
-    return price_per_wh
-
-
-def load_period_starts():
-    path = DATA_OUTPUTS / "offers" / "period_map.csv"
-    return {int(row["period"]): row["slot_start"] for row in read_csv_rows(path)}
-
-
-def load_offers_by_period(periods, household_ids, price_scale):
-    # Lit le CSV une seule fois, même quand le test couvre toute une journée.
-    offers_by_period = {period: {} for period in periods}
-    for row in read_csv_rows(DATA_OUTPUTS / "offers" / "offers.csv"):
-        period = int(row["period"])
-        if period not in offers_by_period:
-            continue
-
-        household_id = row["household_id"]
-        period_offers = offers_by_period[period]
-        if household_id not in household_ids or household_id in period_offers:
-            raise ValueError(f"Unknown or duplicate household {household_id} in period {period}.")
-
-        operation = row["side"]
-        quantity_wh = int(row["quantity_wh"])
-        limit_price = int(row["limit_price"])
-        if operation not in OFFER_SIDES or quantity_wh <= 0:
-            raise ValueError(f"Invalid offer for {household_id} in period {period}.")
-
-        price_per_wh = to_credits_per_wh(limit_price, price_scale)
-        period_offers[household_id] = Offer(household_id, operation, quantity_wh, limit_price, price_per_wh)
-
-    return offers_by_period
-
-
-def load_registered_households(web3, contract, household_ids):
-    # Le premier ménage du CSV reçoit la première adresse Anvil, et ainsi de suite.
-    households = {household.name: household for household in load_households(web3, contract, household_ids)}
-    for household in households.values():
-        if not contract.functions.isHousehold(household.address).call():
-            raise SystemExit(f"Anvil account for {household.name} is missing from EnergyMarket.")
-    return households
 
 
 def main():
@@ -103,7 +33,7 @@ def main():
     matching.add_argument("--matches", type=Path, help="CSV with period,seller_id,buyer_id columns.")
     parser.add_argument("--grid", action="store_true", help="Use simulated grid trades for the remaining energy.")
     parser.add_argument("--dry-run", action="store_true", help="Check the offers without sending transactions.")
-    parser.add_argument("--output-dir", type=Path, default=Path(__file__).resolve().parent / "results")
+    parser.add_argument("--output-dir", type=Path, default=PROJECT_ROOT / "outputs")
     args = parser.parse_args()
     if args.grid and not args.auto_match and args.matches is None:
         parser.error("--grid requires --auto-match or --matches.")

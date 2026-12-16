@@ -41,7 +41,7 @@ services:
         accounts_json=$$(cast rpc --rpc-url http://anvil:8545 eth_accounts)
         accounts=$$(printf '%s' "$$accounts_json" | tr -d '[]"[:space:]')
         first_account=$${accounts%%,*}
-        constructor_args=$$(cast abi-encode 'constructor(address[],uint256)' "[$$accounts]" 1000000000)
+        constructor_args=$$(cast abi-encode 'constructor(address[],uint256,uint8,uint8,uint256,uint256)' "[$$accounts]" 1000000000 1 0 190 190)
         tx_hash=$$(cast send --rpc-url http://anvil:8545 --unlocked --from "$$first_account" --async --create "$${creation_bytecode}$${constructor_args#0x}")
         address=$$(cast receipt --rpc-url http://anvil:8545 "$$tx_hash" contractAddress)
         printf '%s\n' "$$address" > ../market-address.txt
