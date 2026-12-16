@@ -26,6 +26,8 @@ services:
         condition: service_healthy
     profiles: ["market"]
     working_dir: /work
+    environment:
+      HOME: /work/.biaschain/forge
     volumes:
       - .:/work
     entrypoint: ["/bin/sh", "-ec"]
@@ -35,7 +37,7 @@ services:
         cp contracts/EnergyMarket.sol .biaschain/forge/src/EnergyMarket.sol
         cd .biaschain/forge
         forge build --use 0.8.24 --root . --out out
-        creation_bytecode=$$(forge inspect --use 0.8.24 EnergyMarket bytecode)
+        creation_bytecode=$$(forge inspect --use 0.8.24 --root . --out out src/EnergyMarket.sol:EnergyMarket bytecode)
         accounts_json=$$(cast rpc --rpc-url http://anvil:8545 eth_accounts)
         accounts=$$(printf '%s' "$$accounts_json" | tr -d '[]"[:space:]')
         first_account=$${accounts%%,*}
