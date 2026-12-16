@@ -187,10 +187,21 @@ def main():
         fee_wei += trade_fee_wei
 
         # Le CSV sépare les résultats de publication et le bilan du marché.
-        totals = energy_totals(offers.values(), local_wh, args.grid, retail_price, feed_in_price)
+        if profiles_by_period is not None:
+            surplus_by_hh, deficit_by_hh, gen_by_hh = profiles_by_period[period]
+            totals = energy_totals(
+                offers.values(),
+                local_wh,
+                args.grid,
+                retail_price,
+                feed_in_price,
+                total_surplus_wh=sum(surplus_by_hh.values()),
+                total_deficit_wh=sum(deficit_by_hh.values()),
+            )
+        else:
+            totals = energy_totals(offers.values(), local_wh, args.grid, retail_price, feed_in_price)
 
         if args.verify_conservation and profiles_by_period is not None and has_solar is not None and credits_before is not None:
-            surplus_by_hh, deficit_by_hh, gen_by_hh = profiles_by_period[period]
             credits_after = {name: hh.credit_balance() for name, hh in households.items()}
             settled_records = [
                 SettledTradeRecord(

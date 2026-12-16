@@ -19,7 +19,7 @@ market:
   fixed_price_aud_per_kwh: 0.19
   default_enrolment: opt_in
   review_period_days: 1
-  initial_local_price_aud_per_kwh: 0.24
+  initial_local_price_aud_per_kwh: 0.26
   expected_local_price_aud_per_kwh: 0.19
   min_offer_energy_kwh: 0.001
   currency: AUD
@@ -33,7 +33,7 @@ population:
   - name: status_quo_herding
     share: 0.25
     biases:
-      status_quo_threshold_aud: 1.5
+      status_quo_threshold_aud: 2.5
       herding_h: 0.5
   - name: anchored
     share: 0.25

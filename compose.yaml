@@ -61,6 +61,6 @@ services:
     volumes:
       - ./data/data:/app/data/data
       - ./data/outputs:/app/data/outputs
-      - ./test/results:/app/test/results
+      - ./outputs:/app/outputs
       - ./docs:/app/docs
       - ./.biaschain:/app/.biaschain

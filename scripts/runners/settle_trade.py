@@ -34,9 +34,11 @@ def verify_offer(web3, contract, household, row, side):
         raise SystemExit("The saved offers are missing on Anvil. Run the offer test again.") from None
 
     offer_id = int(row["offer_id"])
+    offer_period = int(row.get("period", 0))
     events = contract.events.OfferSubmitted().process_receipt(receipt)
     expected = {
         "offerId": offer_id,
+        "period": offer_period,
         "household": household.address,
         "side": side,
         "quantityWh": int(row["quantity_wh"]),
@@ -48,10 +50,10 @@ def verify_offer(web3, contract, household, row, side):
         raise SystemExit(f"The saved data for offer #{offer_id} differs from the chain.")
 
     current_offer = contract.functions.offers(offer_id).call()
-    if tuple(current_offer) != (household.address, side, expected["quantityWh"], expected["pricePerWh"]):
+    if tuple(current_offer) != (household.address, side, expected["quantityWh"], expected["pricePerWh"], offer_period):
         raise SystemExit(f"Offer #{offer_id} has changed. Run the offer test again.")
 
-    return offer_id, expected["quantityWh"], expected["pricePerWh"]
+    return offer_id, offer_period, expected["quantityWh"], expected["pricePerWh"]
 
 
 def main():
@@ -59,8 +61,10 @@ def main():
     run_id, sell_row, buy_row = load_offer_pair(results_dir)
     web3, contract = load_contract()
     seller, buyer = load_households(web3, contract, ("A", "B"))
-    sell_id, sell_quantity, sell_price = verify_offer(web3, contract, seller, sell_row, 1)
-    buy_id, buy_quantity, buy_price = verify_offer(web3, contract, buyer, buy_row, 0)
+    sell_id, sell_period, sell_quantity, sell_price = verify_offer(web3, contract, seller, sell_row, 1)
+    buy_id, buy_period, buy_quantity, buy_price = verify_offer(web3, contract, buyer, buy_row, 0)
+    if sell_period != buy_period:
+        raise SystemExit("Sell and buy offers are from different periods.")
     if buy_price < sell_price:
         raise SystemExit("The buyer's price is below the seller's price.")
 
@@ -101,6 +105,7 @@ def main():
         trade == {
             "sellOfferId": sell_id,
             "buyOfferId": buy_id,
+            "period": sell_period,
             "seller": seller.address,
             "buyer": buyer.address,
             "quantityWh": expected_quantity,
