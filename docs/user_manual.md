@@ -167,11 +167,12 @@ sweep:
 ## 5. CLI Flags
 
 ```bash
+biaschain --version
 biaschain validate [SCENARIO]
 biaschain run [SCENARIO] [OPTIONS]
 ```
 
-Both commands use `scenario.yaml` in the current directory by default. Pass a path to select a different file. `biaschain validate` checks the scenario settings and whether the Ausgrid CSV is present when required. It returns a nonzero exit code if a check fails. Use `biaschain run` to execute the simulation and generate results.
+`biaschain --version` prints the installed package version. The `validate` and `run` commands use `scenario.yaml` in the current directory by default. Pass a path to select a different file. `biaschain validate` checks the scenario settings and whether the Ausgrid CSV is present when required. It returns a nonzero exit code if a check fails. Use `biaschain run` to execute the simulation and generate results.
 
 Progress messages show the current run, seed and simulation day. Anvil runs also show progress within each day. The final message gives the output directory. Progress goes to standard error, and the JSON summary goes to standard output.
 

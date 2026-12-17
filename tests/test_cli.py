@@ -9,6 +9,16 @@ from biaschain.cli import main
 from biaschain.scenario import load_scenario
 
 
+def test_version_displays_installed_package_version(monkeypatch, capsys):
+    monkeypatch.setattr("biaschain.cli.version", lambda name: "1.2.3")
+
+    with pytest.raises(SystemExit) as exit_info:
+        main(["--version"])
+
+    assert exit_info.value.code == 0
+    assert capsys.readouterr().out == "biaschain 1.2.3\n"
+
+
 def test_init_default_scenario_can_run(tmp_path, monkeypatch, caplog, capsys):
     monkeypatch.chdir(tmp_path)
 

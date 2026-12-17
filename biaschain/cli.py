@@ -7,6 +7,7 @@ import json
 import shlex
 import sys
 from datetime import date, timedelta
+from importlib.metadata import PackageNotFoundError, version
 from math import isfinite
 from pathlib import Path
 
@@ -35,6 +36,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="biaschain",
         description="BiasChain — Blockchain P2P solar energy trading testbed with cognitive biases and nudges.",
+    )
+    try:
+        package_version = version("biaschain")
+    except PackageNotFoundError:
+        package_version = "unknown (package metadata unavailable)"
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"%(prog)s {package_version}",
+        help="Show the installed BiasChain version.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
