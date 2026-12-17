@@ -9,7 +9,7 @@ from biaschain.cli import main
 from biaschain.scenario import load_scenario
 
 
-def test_init_default_scenario_can_run(tmp_path, monkeypatch):
+def test_init_default_scenario_can_run(tmp_path, monkeypatch, caplog, capsys):
     monkeypatch.chdir(tmp_path)
 
     assert main(["init"]) == 0
@@ -21,11 +21,17 @@ def test_init_default_scenario_can_run(tmp_path, monkeypatch):
     assert scenario.neighbourhood.n_solar_households == 4
     assert scenario.neighbourhood.start_date == scenario.neighbourhood.end_date
 
+    capsys.readouterr()
     assert main(["run"]) == 0
     output_dir = tmp_path / "outputs" / "scenario"
     summary = json.loads((output_dir / "run_summary.json").read_text(encoding="utf-8"))
     assert summary["runs"][0]["conservation_verified"] is True
     assert (output_dir / "periods_seed_42.csv").is_file()
+    assert json.loads(capsys.readouterr().out) == summary
+    assert "Run 1/1 with seed 42." in caplog.messages
+    assert "Day 1/1 (2012-12-01) started." in caplog.messages
+    assert "Day 1/1 completed (48 periods)." in caplog.messages
+    assert f"Results saved in {output_dir}" in caplog.messages
 
 
 def test_run_missing_default_scenario_suggests_init(tmp_path, monkeypatch, capsys):

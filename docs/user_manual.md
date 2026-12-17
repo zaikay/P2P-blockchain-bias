@@ -173,6 +173,8 @@ biaschain run [SCENARIO] [OPTIONS]
 
 Both commands use `scenario.yaml` in the current directory by default. Pass a path to select a different file. `biaschain validate` checks the scenario settings and whether the Ausgrid CSV is present when required. It returns a nonzero exit code if a check fails. Use `biaschain run` to execute the simulation and generate results.
 
+Progress messages show the current run, seed and simulation day. Anvil runs also show progress within each day. The final message gives the output directory. Progress goes to standard error, and the JSON summary goes to standard output.
+
 - `--backend {anvil,python}`: Override `execution.backend` without editing the YAML file.
 - `--output-dir PATH`: Override `execution.output_dir`.
 - `--no-plots`: Skip figure generation.

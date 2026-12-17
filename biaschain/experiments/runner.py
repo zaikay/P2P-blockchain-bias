@@ -212,6 +212,7 @@ def run_single_simulation(
     n_days = n_periods_total // periods_per_day
     if n_periods_total % periods_per_day != 0:
         raise ValueError("Simulation window does not contain whole days.")
+    progress_interval = max(1, periods_per_day // 4)
 
     total_gas = backend.deploy_gas
     total_fee_wei = backend.deploy_fee_wei
@@ -231,8 +232,10 @@ def run_single_simulation(
     gen_np = gen_kwh[household_ids].to_numpy()
 
     for day_idx in range(n_days):
+        day_number = day_idx + 1
         day_start_p = day_idx * periods_per_day
         day_end_p = day_start_p + periods_per_day
+        logger.info("Day %d/%d (%s) started.", day_number, n_days, slots[day_start_p].date())
 
         enrolled_share, prev_day_local_price = backend.get_transparency()
         if scenario.market.pricing_mode == "fixed":
@@ -423,9 +426,20 @@ def run_single_simulation(
                 }
             )
 
+            periods_completed = p - day_start_p + 1
+            if (
+                backend_kind == "anvil"
+                and periods_completed < periods_per_day
+                and periods_completed % progress_interval == 0
+            ):
+                logger.info(
+                    "Day %d/%d reached %d/%d periods.", day_number, n_days, periods_completed, periods_per_day
+                )
+
         _, _, pub_gas, pub_fee = backend.publish_daily_stats(day_idx)
         total_gas += pub_gas
         total_fee_wei += pub_fee
+        logger.info("Day %d/%d completed (%d periods).", day_number, n_days, periods_per_day)
 
     if period_csv_path is not None and period_rows:
         period_csv_path.parent.mkdir(parents=True, exist_ok=True)
@@ -497,10 +511,12 @@ def run_scenario(
     out_dir.mkdir(parents=True, exist_ok=True)
     cache_dir = out_dir / "_cache"
     gen_plots = scenario.execution.generate_plots if generate_plots_override is None else generate_plots_override
+    logger.info("Running scenario %s with the %s backend.", scenario.name, backend_override or scenario.execution.backend)
 
     if scenario.sweep is None:
         seed_runs: list[dict[str, Any]] = []
-        for seed in scenario.execution.seeds:
+        for run_number, seed in enumerate(scenario.execution.seeds, start=1):
+            logger.info("Run %d/%d with seed %d.", run_number, len(scenario.execution.seeds), seed)
             period_csv = out_dir / f"periods_seed_{seed}.csv"
             res = run_single_simulation(
                 scenario,
@@ -518,6 +534,7 @@ def run_scenario(
             "runs": seed_runs,
         }
         (out_dir / "run_summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+        logger.info("Results saved in %s", out_dir)
         return summary
 
     # Sweep mode: run every dial value with nudge OFF and nudge ON across all seeds
@@ -528,6 +545,7 @@ def run_scenario(
     else:
         nudge_states = [("off", None)]
 
+    total_runs = len(nudge_states) * len(sweep.values) * len(scenario.execution.seeds)
     rows: list[dict[str, Any]] = []
     for state_name, nudge_val in nudge_states:
         scen_nudge = (
@@ -538,6 +556,15 @@ def run_scenario(
         for dial_val in sweep.values:
             scen_point = _apply_override(scen_nudge, sweep.parameter, dial_val)
             for seed in scenario.execution.seeds:
+                logger.info(
+                    "Run %d/%d with seed %d, %s=%s and nudge %s.",
+                    len(rows) + 1,
+                    total_runs,
+                    seed,
+                    sweep.parameter,
+                    dial_val,
+                    state_name,
+                )
                 res = run_single_simulation(
                     scen_point,
                     seed=seed,
@@ -588,4 +615,5 @@ def run_scenario(
         "chart_file": chart_rel,
     }
     (out_dir / "run_summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    logger.info("Results saved in %s", out_dir)
     return summary

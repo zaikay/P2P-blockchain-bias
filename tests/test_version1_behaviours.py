@@ -270,7 +270,7 @@ def test_loss_aversion_and_loss_framing_nudge(tmp_path: Path) -> None:
     assert res_biased["conservation_verified"] and res_framed["conservation_verified"]
 
 
-def test_mixed_population_and_cli_sweep_generates_chart(tmp_path: Path) -> None:
+def test_mixed_population_and_cli_sweep_generates_chart(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     """`biaschain run <scenario>.yaml` runs a mixed-population sweep and emits CSV, JSON, and PNG."""
     out_dir = tmp_path / "cli_out"
     raw = _base_scenario_dict(
@@ -301,3 +301,6 @@ def test_mixed_population_and_cli_sweep_generates_chart(tmp_path: Path) -> None:
     assert summary["n_runs"] == 6
     assert (out_dir / "sweep_results.csv").is_file()
     assert (out_dir / summary["chart_file"]).is_file()
+    assert "Run 1/6 with seed 42, anchoring_w=0.0 and nudge off." in caplog.messages
+    assert "Run 6/6 with seed 42, anchoring_w=0.8 and nudge on." in caplog.messages
+    assert f"Results saved in {out_dir}" in caplog.messages
