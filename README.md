@@ -41,6 +41,15 @@ pip install -e ".[dev]"
 
 ### 2. Run a Scenario (`biaschain run <scenario>.yaml`)
 
+Create and run a starter scenario with 10 households and one day of synthetic data. It runs offline.
+
+```bash
+biaschain init
+biaschain run scenario.yaml
+```
+
+Use `biaschain init my-scenario.yaml --interactive` to choose the household counts, duration, data source, backend and biases. You can edit the generated YAML before running it. The `configs/` directory also provides ready-to-run demos.
+
 Start a local 50-account Anvil node (or use Docker Compose):
 
 ```bash

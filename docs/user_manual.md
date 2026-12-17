@@ -80,7 +80,14 @@ Executes every `optIn`, `optOut`, `submitOffer`, `settle`, and `publishDailyStat
 
 ## 4. What You Need to Provide for Your Own Scenario
 
-Create a YAML file (for example `configs/my_experiment.yaml`) and pass it to `biaschain run configs/my_experiment.yaml`. Below is everything you provide and its allowed values:
+Run `biaschain init` to create `scenario.yaml` in your current directory. The starter scenario simulates 10 households, including 4 with solar panels, for one day using synthetic data and the offline Python backend.
+
+```bash
+biaschain init my_experiment.yaml --interactive
+biaschain run my_experiment.yaml
+```
+
+Interactive mode lets you select the household counts, duration from December 1, 2012, data source, backend and biases. Selecting Ausgrid requires the path to a local CSV. Choose a new filename for each scenario. You can then edit the YAML using the settings below.
 
 ```yaml
 name: my_experiment
