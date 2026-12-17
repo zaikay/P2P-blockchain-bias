@@ -8,6 +8,7 @@ import logging
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from time import monotonic
 from typing import Any
 
@@ -53,19 +54,24 @@ def _prepare_neighbourhood_data(
     cache_dir.mkdir(parents=True, exist_ok=True)
     if scenario.data.source == "synthetic":
         raw_dir = cache_dir / "raw"
-        raw_filename = "synthetic_ausgrid.csv"
+        # Include the surrounding days so the generator's cleaning fixtures remain consistent.
+        syn_start = scenario.neighbourhood.start_date - timedelta(days=2)
+        n_days = (scenario.neighbourhood.end_date - syn_start).days + 2
+        n_customers = max(scenario.data.synthetic_customers, scenario.neighbourhood.n_total + 15)
+        synthetic_seed = scenario.data.synthetic_seed
+        raw_filename = f"synthetic_ausgrid_{syn_start}_{n_days}_{n_customers}_{synthetic_seed}.csv"
         raw_csv_path = raw_dir / raw_filename
         if not raw_csv_path.is_file():
-            # Include 2 extra days before start_date so NA/completeness rules behave identically
-            syn_start = scenario.neighbourhood.start_date - timedelta(days=2)
-            n_days = (scenario.neighbourhood.end_date - syn_start).days + 2
-            make_fake_ausgrid_csv(
-                raw_csv_path,
-                n_customers=max(scenario.data.synthetic_customers, scenario.neighbourhood.n_total + 15),
-                start_date=syn_start,
-                n_days=n_days,
-                seed=scenario.data.synthetic_seed,
-            )
+            raw_dir.mkdir(parents=True, exist_ok=True)
+            with TemporaryDirectory(dir=raw_dir) as temporary_dir:
+                generated = make_fake_ausgrid_csv(
+                    Path(temporary_dir) / raw_filename,
+                    n_customers=n_customers,
+                    start_date=syn_start,
+                    n_days=n_days,
+                    seed=synthetic_seed,
+                )
+                generated.replace(raw_csv_path)
         is_synthetic = True
     else:
         raw_path = resolve_ausgrid_csv(scenario)
@@ -303,8 +309,9 @@ def run_single_simulation(
                 active = abs(net_kwh) >= min_kwh and net_wh != 0
 
                 gen_by_hh[hh_id] = int(round(g_kwh * WH_PER_KWH)) if has_solar[hh_id] else 0
-                surplus_by_hh[hh_id] = net_wh if (active and net_wh > 0) else 0
-                deficit_by_hh[hh_id] = -net_wh if (active and net_wh < 0) else 0
+                # Grid exchanges account for all net energy, including amounts below the offer threshold.
+                surplus_by_hh[hh_id] = max(0, net_wh)
+                deficit_by_hh[hh_id] = max(0, -net_wh)
                 if active:
                     active_in_period += 1
 

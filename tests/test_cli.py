@@ -65,6 +65,7 @@ def test_validate_default_scenario_without_running(tmp_path, monkeypatch, capsys
     ("section", "field", "value", "message"),
     [
         ("market", "retail_price_aud_per_kwh", 0.04, "feed_in_tariff"),
+        ("market", "min_offer_energy_kwh", 0, "min_offer_energy_kwh"),
         ("neighbourhood", "start_date", "bad-date", "bad-date"),
         ("neighbourhood", "n_solar_households", 0, "at least 1 with solar panels"),
     ],

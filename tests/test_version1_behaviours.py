@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -268,6 +269,40 @@ def test_loss_aversion_and_loss_framing_nudge(tmp_path: Path) -> None:
     assert res_biased["local_traded_kwh"] == 0.0
     assert res_framed["local_traded_kwh"] > 0.0
     assert res_biased["conservation_verified"] and res_framed["conservation_verified"]
+
+
+def test_offer_threshold_does_not_change_physical_energy_balance(tmp_path: Path) -> None:
+    scenario = validate_scenario_dict(
+        _base_scenario_dict(n_solar=4, n_non_solar=6, end_date="2012-12-01"),
+        config_path=tmp_path / "scenario.yaml",
+    )
+    high_threshold = replace(scenario, market=replace(scenario.market, min_offer_energy_kwh=2.0))
+
+    baseline = run_single_simulation(scenario, seed=42, cache_dir=tmp_path / "cache")
+    result = run_single_simulation(high_threshold, seed=42, cache_dir=tmp_path / "cache")
+
+    assert baseline["offers_total"] > 0
+    assert result["offers_total"] == 0
+    assert result["demand_kwh"] == baseline["demand_kwh"] > 0
+    assert result["supply_kwh"] == baseline["supply_kwh"] > 0
+    assert result["grid_import_kwh"] == result["demand_kwh"]
+    assert result["grid_export_kwh"] == result["supply_kwh"]
+    assert result["conservation_verified"]
+
+
+def test_synthetic_profiles_change_when_the_seed_changes(tmp_path: Path) -> None:
+    scenario = validate_scenario_dict(
+        _base_scenario_dict(n_solar=4, n_non_solar=6, end_date="2012-12-01"),
+        config_path=tmp_path / "scenario.yaml",
+    )
+    new_seed = replace(scenario, data=replace(scenario.data, synthetic_seed=scenario.data.synthetic_seed + 1))
+
+    baseline = run_single_simulation(scenario, seed=42, cache_dir=tmp_path / "shared-cache")
+    changed = run_single_simulation(new_seed, seed=42, cache_dir=tmp_path / "shared-cache")
+    fresh = run_single_simulation(new_seed, seed=42, cache_dir=tmp_path / "fresh-cache")
+
+    assert changed["demand_kwh"] == fresh["demand_kwh"]
+    assert changed["demand_kwh"] != baseline["demand_kwh"]
 
 
 def test_mixed_population_and_cli_sweep_generates_chart(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:

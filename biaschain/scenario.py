@@ -10,7 +10,7 @@ from typing import Any
 
 import yaml
 
-from biaschain.data.config import parse_time_resolution_minutes, validate_window_dst
+from biaschain.data.config import parse_min_offer_energy_kwh, parse_time_resolution_minutes, validate_window_dst
 from biaschain.data.utils import sha256_bytes
 
 VALID_DATA_SOURCES = ("ausgrid", "synthetic")
@@ -244,7 +244,7 @@ def validate_scenario_dict(raw: dict[str, Any], *, config_path: Path) -> Scenari
         review_period_days=review_days,
         initial_local_price_aud_per_kwh=init_local,
         expected_local_price_aud_per_kwh=exp_local,
-        min_offer_energy_kwh=float(mkt_raw.get("min_offer_energy_kwh", 0.001)),
+        min_offer_energy_kwh=parse_min_offer_energy_kwh(mkt_raw.get("min_offer_energy_kwh", 0.001)),
         currency=str(mkt_raw.get("currency", "AUD")).strip(),
         integer_price_scale=int(mkt_raw.get("integer_price_scale", 1000)),
         initial_credits=int(mkt_raw.get("initial_credits", 1_000_000_000)),

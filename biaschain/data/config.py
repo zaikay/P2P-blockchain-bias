@@ -8,6 +8,7 @@ import os
 import re
 from dataclasses import dataclass
 from datetime import date, timedelta
+from math import isfinite
 from pathlib import Path
 from typing import Any
 
@@ -202,6 +203,13 @@ def validate_window_dst(start_date: date, end_date: date) -> None:
         )
 
 
+def parse_min_offer_energy_kwh(raw: Any) -> float:
+    value = float(raw)
+    if not isfinite(value) or value <= 0:
+        raise ValueError(f"min_offer_energy_kwh must be a finite positive number, got {value}.")
+    return value
+
+
 def compute_local_price(
     mechanism: str,
     feed_in: float,
@@ -380,10 +388,8 @@ def validate_config_dict(
     retail = float(trading_raw["retail_price_aud_per_kwh"])
     fixed_price = float(trading_raw["fixed_price_aud_per_kwh"])
     local_price = compute_local_price(mechanism, feed_in, retail, fixed_price)
-    min_offer_kwh = float(trading_raw["min_offer_energy_kwh"])
+    min_offer_kwh = parse_min_offer_energy_kwh(trading_raw["min_offer_energy_kwh"])
     price_scale = int(trading_raw["integer_price_scale"])
-    if min_offer_kwh <= 0:
-        raise ValueError(f"trading.min_offer_energy_kwh must be > 0, got {min_offer_kwh}")
     if price_scale <= 0:
         raise ValueError(f"trading.integer_price_scale must be > 0, got {price_scale}")
     trading = TradingConfig(
