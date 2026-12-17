@@ -26,6 +26,8 @@ env/
 .vscode/
 .idea/
 
+.ayyoub/
+
 # Raw Ausgrid data and generated outputs (keep directory structure via .gitkeep)
 data/data/raw/*
 !data/data/raw/.gitkeep
