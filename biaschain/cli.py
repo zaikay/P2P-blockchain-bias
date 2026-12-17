@@ -16,6 +16,7 @@ from biaschain.data.utils import setup_logging
 from biaschain.scenario import VALID_BACKENDS, VALID_DATA_SOURCES, load_scenario, validate_scenario_dict
 
 
+DEFAULT_SCENARIO_PATH = Path("scenario.yaml")
 BIAS_SETTINGS = {
     "status_quo": ("status_quo_threshold_aud", "0.25"),
     "anchoring": ("anchoring_w", "0.3"),
@@ -36,13 +37,19 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "path",
         type=Path,
         nargs="?",
-        default=Path("scenario.yaml"),
+        default=DEFAULT_SCENARIO_PATH,
         help="Path to the new YAML file (default: scenario.yaml).",
     )
     init_parser.add_argument("--interactive", action="store_true", help="Prompt for scenario settings.")
 
     run_parser = sub.add_parser("run", help="Run a YAML scenario (single run or bias-nudge sweep).")
-    run_parser.add_argument("scenario", type=Path, help="Path to a BiasChain YAML scenario file.")
+    run_parser.add_argument(
+        "scenario",
+        type=Path,
+        nargs="?",
+        default=DEFAULT_SCENARIO_PATH,
+        help="Path to a BiasChain YAML scenario file (default: scenario.yaml).",
+    )
     run_parser.add_argument(
         "--backend",
         choices=("anvil", "python"),
@@ -150,13 +157,23 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Cannot create scenario: {error}", file=sys.stderr)
             return 1
         print(f"Scenario created at {args.path}")
-        print(f"Run it with biaschain run {shlex.quote(str(args.path))}")
+        run_command = "biaschain run"
+        if args.path != DEFAULT_SCENARIO_PATH:
+            run_command += f" {shlex.quote(str(args.path))}"
+        print(f"Run it with {run_command}")
         return 0
 
     if args.command == "run":
+        try:
+            scenario = load_scenario(args.scenario)
+        except FileNotFoundError as error:
+            print(error, file=sys.stderr)
+            if args.scenario == DEFAULT_SCENARIO_PATH:
+                print("Run biaschain init to create scenario.yaml.", file=sys.stderr)
+            return 1
+
         from biaschain.experiments.runner import run_scenario
 
-        scenario = load_scenario(args.scenario)
         summary = run_scenario(
             scenario,
             backend_override=args.backend,

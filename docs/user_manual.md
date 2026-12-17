@@ -167,8 +167,10 @@ sweep:
 ## 5. CLI Flags
 
 ```bash
-biaschain run <scenario>.yaml [OPTIONS]
+biaschain run [SCENARIO] [OPTIONS]
 ```
+
+`biaschain run` uses `scenario.yaml` in the current directory. Pass a path to run a different file.
 
 - `--backend {anvil,python}`: Override `execution.backend` without editing the YAML file.
 - `--output-dir PATH`: Override `execution.output_dir`.

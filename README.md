@@ -39,13 +39,13 @@ Requires **Python 3.10+** and (for on-chain Anvil runs) **Foundry** (`forge` + `
 pip install -e ".[dev]"
 ```
 
-### 2. Run a Scenario (`biaschain run <scenario>.yaml`)
+### 2. Run a Scenario
 
-Create and run a starter scenario with 10 households and one day of synthetic data. It runs offline.
+Create and run a starter scenario with 10 households and one day of synthetic data. By default, `biaschain run` uses `scenario.yaml` in the current directory. The starter scenario runs offline.
 
 ```bash
 biaschain init
-biaschain run scenario.yaml
+biaschain run
 ```
 
 Use `biaschain init my-scenario.yaml --interactive` to choose the household counts, duration, data source, backend and biases. You can edit the generated YAML before running it. The `configs/` directory also provides ready-to-run demos.

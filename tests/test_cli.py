@@ -18,11 +18,18 @@ def test_init_default_scenario_can_run(tmp_path, monkeypatch):
     assert scenario.neighbourhood.n_solar_households == 4
     assert scenario.neighbourhood.start_date == scenario.neighbourhood.end_date
 
-    assert main(["run", "scenario.yaml"]) == 0
+    assert main(["run"]) == 0
     output_dir = tmp_path / "outputs" / "scenario"
     summary = json.loads((output_dir / "run_summary.json").read_text(encoding="utf-8"))
     assert summary["runs"][0]["conservation_verified"] is True
     assert (output_dir / "periods_seed_42.csv").is_file()
+
+
+def test_run_missing_default_scenario_suggests_init(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+
+    assert main(["run"]) == 1
+    assert "Run biaschain init to create scenario.yaml." in capsys.readouterr().err
 
 
 def test_init_interactive_writes_custom_settings(tmp_path, monkeypatch):
