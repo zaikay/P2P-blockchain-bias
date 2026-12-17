@@ -26,6 +26,13 @@
   />
 </p>
 
+<p align="center">
+  <img src="./assets/BiasChain.webp"
+        alt="BiasChain | P2P Solar Energy Trading"
+        width="100%">
+</p>
+
+
 # BiasChain (Version 1)
 
 **BiasChain** is an open-source research testbed combining a local Ethereum smart-contract market (**Layer 1**, `contracts/EnergyMarket.sol` on Foundry Anvil) with configurable household cognitive biases and platform nudges (**Layer 2**), driven by Ausgrid half-hourly smart-meter data and reproducible YAML scenario files.
