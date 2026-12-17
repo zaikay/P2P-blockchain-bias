@@ -35,6 +35,8 @@ pytest -v
 
 ## 3. Running Built-In Scenarios
 
+The installed package includes the example YAML files. Commands such as `biaschain run configs/demo_status_quo_default.yaml` work from a separate working directory. For an Anvil run, install Forge to compile the bundled Solidity contract and start a local Anvil node.
+
 ### Option A — Fast Offline Mode (`backend: python`)
 Uses the in-process EVM-parity simulator (`PythonMarketBackend`) and generates all results and charts in seconds:
 

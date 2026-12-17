@@ -34,6 +34,10 @@ biaschain = "biaschain.cli:main"
 [tool.setuptools.packages.find]
 include = ["biaschain*"]
 
+[tool.setuptools.data-files]
+"share/biaschain/configs" = ["configs/*.yaml"]
+"share/biaschain/contracts" = ["contracts/EnergyMarket.sol"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-m 'not anvil and not slow'"

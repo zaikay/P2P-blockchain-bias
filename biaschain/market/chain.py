@@ -14,6 +14,7 @@ from web3 import Web3
 
 from biaschain.households import Household
 from biaschain.market.matching import Offer, read_csv_rows
+from biaschain.resources import find_installed_asset
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_OUTPUTS = PROJECT_ROOT / "data" / "outputs"
@@ -51,6 +52,9 @@ def compile_energy_market(project_root: Path | None = None) -> dict[str, Any]:
     """Compile contracts/EnergyMarket.sol using Forge and return the parsed JSON artifact."""
     root = project_root or PROJECT_ROOT
     sol_path = root / "contracts" / "EnergyMarket.sol"
+    if project_root is None and not sol_path.is_file():
+        sol_path = find_installed_asset("contracts", sol_path.name) or sol_path
+        root = Path.cwd()
     if not sol_path.is_file():
         raise FileNotFoundError(f"Smart contract not found: {sol_path}")
 

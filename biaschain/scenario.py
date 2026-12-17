@@ -12,6 +12,7 @@ import yaml
 
 from biaschain.data.config import parse_min_offer_energy_kwh, parse_time_resolution_minutes, validate_window_dst
 from biaschain.data.utils import sha256_bytes
+from biaschain.resources import find_installed_asset
 
 VALID_DATA_SOURCES = ("ausgrid", "synthetic")
 VALID_PRICING_MODES = ("pair_midpoint", "fixed")
@@ -323,7 +324,10 @@ def validate_scenario_dict(raw: dict[str, Any], *, config_path: Path) -> Scenari
 
 def load_scenario(path: Path | str) -> ScenarioConfig:
     """Load and validate a Version 1 YAML scenario file."""
-    cfg_path = Path(path).resolve()
+    requested_path = Path(path)
+    cfg_path = requested_path.resolve()
+    if not cfg_path.exists() and requested_path.parent == Path("configs"):
+        cfg_path = find_installed_asset("configs", requested_path.name) or cfg_path
     if not cfg_path.is_file():
         raise FileNotFoundError(f"Scenario YAML not found: {cfg_path}")
     raw = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))

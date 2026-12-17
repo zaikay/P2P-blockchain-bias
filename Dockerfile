@@ -18,6 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Copy packaging metadata and source
 COPY pyproject.toml LICENSE README.md requirements.txt /app/
 COPY biaschain /app/biaschain
+COPY configs /app/configs
 COPY contracts /app/contracts
 COPY scripts /app/scripts
 COPY docs /app/docs
