@@ -1,4 +1,4 @@
-"""Command-line entry point for creating and running BiasChain scenarios."""
+"""Command-line entry point for creating, validating, and running BiasChain scenarios."""
 
 from __future__ import annotations
 
@@ -13,7 +13,13 @@ from pathlib import Path
 import yaml
 
 from biaschain.data.utils import setup_logging
-from biaschain.scenario import VALID_BACKENDS, VALID_DATA_SOURCES, load_scenario, validate_scenario_dict
+from biaschain.scenario import (
+    VALID_BACKENDS,
+    VALID_DATA_SOURCES,
+    load_scenario,
+    resolve_ausgrid_csv,
+    validate_scenario_dict,
+)
 
 
 DEFAULT_SCENARIO_PATH = Path("scenario.yaml")
@@ -41,6 +47,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Path to the new YAML file (default: scenario.yaml).",
     )
     init_parser.add_argument("--interactive", action="store_true", help="Prompt for scenario settings.")
+
+    validate_parser = sub.add_parser("validate", help="Check a YAML scenario and its required data file.")
+    validate_parser.add_argument(
+        "scenario",
+        type=Path,
+        nargs="?",
+        default=DEFAULT_SCENARIO_PATH,
+        help="Path to a BiasChain YAML scenario file (default: scenario.yaml).",
+    )
 
     run_parser = sub.add_parser("run", help="Run a YAML scenario (single run or bias-nudge sweep).")
     run_parser.add_argument(
@@ -163,27 +178,40 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Run it with {run_command}")
         return 0
 
-    if args.command == "run":
+    try:
+        scenario = load_scenario(args.scenario)
+    except FileNotFoundError as error:
+        print(error, file=sys.stderr)
+        if args.scenario == DEFAULT_SCENARIO_PATH:
+            print("Run biaschain init to create scenario.yaml.", file=sys.stderr)
+        return 1
+    except KeyError as error:
+        print(f"Missing required setting {error} in {args.scenario}.", file=sys.stderr)
+        return 1
+    except (OSError, ValueError, TypeError, AttributeError, OverflowError, yaml.YAMLError) as error:
+        print(f"Invalid scenario {args.scenario}\n{error}", file=sys.stderr)
+        return 1
+
+    if args.command == "validate":
         try:
-            scenario = load_scenario(args.scenario)
-        except FileNotFoundError as error:
+            if scenario.data.source == "ausgrid":
+                resolve_ausgrid_csv(scenario)
+        except OSError as error:
             print(error, file=sys.stderr)
-            if args.scenario == DEFAULT_SCENARIO_PATH:
-                print("Run biaschain init to create scenario.yaml.", file=sys.stderr)
             return 1
-
-        from biaschain.experiments.runner import run_scenario
-
-        summary = run_scenario(
-            scenario,
-            backend_override=args.backend,
-            output_dir_override=args.output_dir,
-            generate_plots_override=(False if args.no_plots else None),
-        )
-        print(json.dumps(summary, indent=2))
+        print(f"Valid scenario file {args.scenario}")
         return 0
 
-    return 1
+    from biaschain.experiments.runner import run_scenario
+
+    summary = run_scenario(
+        scenario,
+        backend_override=args.backend,
+        output_dir_override=args.output_dir,
+        generate_plots_override=(False if args.no_plots else None),
+    )
+    print(json.dumps(summary, indent=2))
+    return 0
 
 
 if __name__ == "__main__":

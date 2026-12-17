@@ -1,6 +1,9 @@
-"""Tests for creating and running a user-defined scenario from the CLI."""
+"""Tests for creating, validating, and running a user-defined scenario from the CLI."""
 
 import json
+
+import pytest
+import yaml
 
 from biaschain.cli import main
 from biaschain.scenario import load_scenario
@@ -30,6 +33,59 @@ def test_run_missing_default_scenario_suggests_init(tmp_path, monkeypatch, capsy
 
     assert main(["run"]) == 1
     assert "Run biaschain init to create scenario.yaml." in capsys.readouterr().err
+
+
+def test_validate_default_scenario_without_running(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    assert main(["init"]) == 0
+    capsys.readouterr()
+
+    assert main(["validate"]) == 0
+    assert "Valid scenario file scenario.yaml" in capsys.readouterr().out
+    assert not (tmp_path / "outputs").exists()
+
+
+@pytest.mark.parametrize(
+    ("section", "field", "value", "message"),
+    [
+        ("market", "retail_price_aud_per_kwh", 0.04, "feed_in_tariff"),
+        ("neighbourhood", "start_date", "bad-date", "bad-date"),
+        ("neighbourhood", "n_solar_households", 0, "at least 1 with solar panels"),
+    ],
+)
+def test_validate_rejects_invalid_settings(tmp_path, capsys, section, field, value, message):
+    path = tmp_path / "invalid.yaml"
+    assert main(["init", str(path)]) == 0
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    raw[section][field] = value
+    path.write_text(yaml.safe_dump(raw), encoding="utf-8")
+
+    assert main(["validate", str(path)]) == 1
+    assert message in capsys.readouterr().err
+
+
+def test_validate_reports_yaml_syntax_error(tmp_path, capsys):
+    path = tmp_path / "broken.yaml"
+    path.write_text("market: [\n", encoding="utf-8")
+
+    assert main(["validate", str(path)]) == 1
+    assert "Invalid scenario" in capsys.readouterr().err
+
+
+def test_validate_checks_project_relative_ausgrid_csv(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    project = tmp_path / "project"
+    path = project / "configs" / "ausgrid.yaml"
+    assert main(["init", str(path)]) == 0
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    raw["data"] = {"source": "ausgrid", "raw_csv_path": "ausgrid.csv"}
+    path.write_text(yaml.safe_dump(raw), encoding="utf-8")
+
+    assert main(["validate", str(path)]) == 1
+    assert "Ausgrid CSV not found" in capsys.readouterr().err
+
+    (project / "ausgrid.csv").touch()
+    assert main(["validate", str(path)]) == 0
 
 
 def test_init_interactive_writes_custom_settings(tmp_path, monkeypatch):

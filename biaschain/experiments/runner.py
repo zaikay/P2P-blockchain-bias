@@ -31,7 +31,7 @@ from biaschain.market.matching import Offer, build_matches
 from biaschain.market.settlement import energy_totals
 from biaschain.market.simulator import PythonMarketBackend
 from biaschain.plots.demo_charts import plot_bias_nudge_sweep
-from biaschain.scenario import ScenarioConfig
+from biaschain.scenario import ScenarioConfig, resolve_ausgrid_csv
 
 logger = logging.getLogger("biaschain.experiments")
 
@@ -68,11 +68,7 @@ def _prepare_neighbourhood_data(
             )
         is_synthetic = True
     else:
-        raw_path = Path(scenario.data.raw_csv_path)
-        if not raw_path.is_absolute():
-            raw_path = (scenario.config_path.parent.parent / raw_path).resolve()
-            if not raw_path.is_file():
-                raw_path = (Path.cwd() / scenario.data.raw_csv_path).resolve()
+        raw_path = resolve_ausgrid_csv(scenario)
         raw_dir = raw_path.parent
         raw_filename = raw_path.name
         is_synthetic = False

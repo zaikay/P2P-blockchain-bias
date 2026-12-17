@@ -50,6 +50,8 @@ biaschain run
 
 Use `biaschain init my-scenario.yaml --interactive` to choose the household counts, duration, data source, backend and biases. You can edit the generated YAML before running it. The `configs/` directory also provides ready-to-run demos.
 
+After editing the YAML, use `biaschain validate` to check `scenario.yaml`, or `biaschain validate my-scenario.yaml` to check a different file.
+
 Start a local 50-account Anvil node (or use Docker Compose):
 
 ```bash

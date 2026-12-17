@@ -198,8 +198,8 @@ def validate_scenario_dict(raw: dict[str, Any], *, config_path: Path) -> Scenari
     validate_window_dst(start_d, end_d)
     n_solar = int(nb_raw["n_solar_households"])
     n_non_solar = int(nb_raw["n_non_solar_households"])
-    if n_solar < 0 or n_non_solar < 0 or (n_solar + n_non_solar) < 2:
-        raise ValueError("Neighbourhood must contain at least 2 households.")
+    if n_solar < 1 or n_non_solar < 0 or (n_solar + n_non_solar) < 2:
+        raise ValueError("Neighbourhood must contain at least 2 households, including at least 1 with solar panels.")
     nb_cfg = NeighbourhoodConfig(
         start_date=start_d,
         end_date=end_d,
@@ -328,3 +328,16 @@ def load_scenario(path: Path | str) -> ScenarioConfig:
         raise FileNotFoundError(f"Scenario YAML not found: {cfg_path}")
     raw = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
     return validate_scenario_dict(raw, config_path=cfg_path)
+
+
+def resolve_ausgrid_csv(scenario: ScenarioConfig) -> Path:
+    """Find the CSV referenced by an Ausgrid scenario."""
+    path = Path(scenario.data.raw_csv_path)
+    if not path.is_absolute():
+        project_path = (scenario.config_path.parent.parent / path).resolve()
+        if project_path.is_file():
+            return project_path
+        path = path.resolve()
+    if not path.is_file():
+        raise FileNotFoundError(f"Ausgrid CSV not found at {path}. Check data.raw_csv_path.")
+    return path

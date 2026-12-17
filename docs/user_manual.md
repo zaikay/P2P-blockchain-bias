@@ -167,10 +167,11 @@ sweep:
 ## 5. CLI Flags
 
 ```bash
+biaschain validate [SCENARIO]
 biaschain run [SCENARIO] [OPTIONS]
 ```
 
-`biaschain run` uses `scenario.yaml` in the current directory. Pass a path to run a different file.
+Both commands use `scenario.yaml` in the current directory by default. Pass a path to select a different file. `biaschain validate` checks the scenario settings and whether the Ausgrid CSV is present when required. It returns a nonzero exit code if a check fails. Use `biaschain run` to execute the simulation and generate results.
 
 - `--backend {anvil,python}`: Override `execution.backend` without editing the YAML file.
 - `--output-dir PATH`: Override `execution.output_dir`.
