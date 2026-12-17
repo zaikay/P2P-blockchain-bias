@@ -24,7 +24,7 @@ Le traitement des mesures Ausgrid de consommation et de production solaire a ét
 
 ## Test d’une journée complète sur Anvil (appariement automatique et conservation)
 
-Le test sur Anvil a rejoué les offres générées par les **50 agents rationnels `Household`** pour le **1er décembre 2012** (48 périodes de 30 minutes) avec l’appariement automatique par priorité de prix (`--auto-match`), le repli sur le réseau (`--grid`) et la vérification en ligne des lois de conservation d’énergie et de crédits (`--verify-conservation`). [Test d’une journée](../../test/test_run_market_day.py) · [Tests de conservation](../../test/test_rational_and_conservation.py)
+Le test sur Anvil a rejoué les offres générées par les **50 agents rationnels `Household`** pour le **1er décembre 2012** (48 périodes de 30 minutes) avec l’appariement automatique par priorité de prix (`--auto-match`), le repli sur le réseau (`--grid`) et la vérification en ligne des lois de conservation d’énergie et de crédits (`--verify-conservation`). [Test d’une journée](../../scripts/runners/run_market_day.py) · [Tests de conservation](../../tests/test_rational_and_conservation.py)
 
 | Résultat mesuré sur Anvil (`2012-12-01`) | Valeur |
 |---|---:|
@@ -37,7 +37,7 @@ Le test sur Anvil a rejoué les offres générées par les **50 agents rationnel
 | Frais totaux de transaction | **0,255949 ETH de test** |
 | Coût en gas par kWh échangé localement | **8 449 461 gas / kWh** (**0,008475 ETH / kWh**) |
 
-Le CSV contient une ligne de résultats par période de 30 minutes. [Résultats par période](../../test/results/market_day_2012-12-01_grid.csv) · [Métriques de démonstration](../../test/results/week2_demo_metrics.json)
+Le CSV contient une ligne de résultats par période de 30 minutes. [Résultats par période](artifacts/week-2/market_day_2012-12-01_grid.csv) · [Métriques de démonstration](artifacts/week-2/week2_demo_metrics.json)
 
 ![Énergie échangée localement vs énergie réseau et coût en gas sur la journée du 1er décembre 2012](figures/local-vs-grid-energy.png)
 
@@ -65,16 +65,16 @@ Le test a comparé les tarifs fixes et les tarifs variables sur les **48 périod
 | Revenus des ventes au réseau | 0,00 AUD | 0,00 AUD |
 | Coût net pour les ménages | **387,94 AUD** | **598,18 AUD** |
 
-Avec cette règle de calcul et un quartier fortement déficitaire en décembre, le coût net des achats au réseau a augmenté de **54,2 %** sur la journée étudiée. [Script de comparaison](../../test/test_adaptive_grid_prices.py) · [Résultats des tarifs par période](../../test/results/adaptive_grid_prices_2012-12-01.csv)
+Avec cette règle de calcul et un quartier fortement déficitaire en décembre, le coût net des achats au réseau a augmenté de **54,2 %** sur la journée étudiée. [Script historique de comparaison](https://github.com/zaikay/P2P-blockchain-bias/blob/2ec8019ef29fe2fe6ed2c9c88ca2bd5abe2051b0/test/test_adaptive_grid_prices.py) · [Résultats des tarifs par période](artifacts/week-2/adaptive_grid_prices_2012-12-01.csv)
 
 <!-- market-30-days:start -->
 ## Résultats partiels de la simulation sur 30 jours
 
 Le lancement a terminé **299 périodes**. Elles couvrent les journées du **1er au 6 décembre 2012** et le **7 décembre jusqu’à 5 h 30**. Sur cette partie, Anvil a enregistré **14 943 offres** et réglé **2 704 échanges entre ménages**. Les achats et ventes au réseau ont été calculés dans Python avec les tarifs fixes.
 
-![Échanges entre ménages le matin, l’après-midi et le soir](../../test/results/market-30-days/3f77bf83096a41b5820458c52b463e21/partial_local_by_time_of_day.png)
+![Échanges entre ménages le matin, l’après-midi et le soir](artifacts/week-2/partial_local_by_time_of_day.png)
 
-![Achats et ventes au réseau par jour](../../test/results/market-30-days/3f77bf83096a41b5820458c52b463e21/partial_grid_by_day.png)
+![Achats et ventes au réseau par jour](artifacts/week-2/partial_grid_by_day.png)
 
-[Bilan des 299 périodes](../../test/results/market-30-days/3f77bf83096a41b5820458c52b463e21/market_periods.csv)
+[Bilan des 299 périodes](artifacts/week-2/market_periods.csv)
 <!-- market-30-days:end -->

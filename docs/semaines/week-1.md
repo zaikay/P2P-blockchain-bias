@@ -17,4 +17,4 @@
 | Trois offres | A a publié une vente, puis B et C ont publié chacun un achat. Les trois transactions ont utilisé **320 946 unités de gas** au total. |
 | Premier échange | B a acheté **1 000 Wh** à A pour **2 000 crédits**. Le solde d’A est passé de 5 000 à 7 000 crédits et celui de B de 5 000 à 3 000. Le règlement a été inscrit dans le bloc 5 et a utilisé **54 710 unités de gas**. |
 
-[Résultat de la première offre](../../test/results/submit_sell_offer.csv) · [Résultat des trois offres](../../test/results/submit_sell_and_buy_offers.csv) · [Graphique des trois offres](../../test/results/submit_sell_and_buy_offers_summary.png) · [Résultat du premier échange](../../test/results/settle_trade.csv)
+[Résultat de la première offre](artifacts/week-1/submit_sell_offer.csv) · [Résultat des trois offres](artifacts/week-1/submit_sell_and_buy_offers.csv) · [Graphique des trois offres](artifacts/week-1/submit_sell_and_buy_offers_summary.png) · [Résultat du premier échange](artifacts/week-1/settle_trade.csv)

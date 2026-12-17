@@ -15,12 +15,12 @@ import numpy as np
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_RESULTS_CSV = PROJECT_ROOT / "test" / "results" / "market_day_2012-12-01_grid.csv"
+DEFAULT_RESULTS_CSV = PROJECT_ROOT / "docs" / "semaines" / "artifacts" / "week-2" / "market_day_2012-12-01_grid.csv"
 DEFAULT_FIGURES = (
     PROJECT_ROOT / "docs" / "semaines" / "figures" / "local-vs-grid-energy.png",
     PROJECT_ROOT / "data" / "outputs" / "figures" / "fig09_local_vs_grid_energy.png",
 )
-DEFAULT_SUMMARY_JSON = PROJECT_ROOT / "test" / "results" / "week2_demo_metrics.json"
+DEFAULT_SUMMARY_JSON = PROJECT_ROOT / "outputs" / "week2_demo_metrics.json"
 
 
 def summarize_and_plot_market_day(
