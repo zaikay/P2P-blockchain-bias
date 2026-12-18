@@ -21,10 +21,22 @@ def test_version_displays_installed_package_version(monkeypatch, capsys):
 
 def test_init_default_scenario_can_run(tmp_path, monkeypatch, caplog, capsys):
     monkeypatch.chdir(tmp_path)
+    path = tmp_path / "scenario.yaml"
+    prompts = []
+
+    def accept_default(prompt):
+        assert not path.exists()
+        prompts.append(prompt)
+        return ""
+
+    monkeypatch.setattr("builtins.input", accept_default)
 
     assert main(["init"]) == 0
 
-    scenario = load_scenario(tmp_path / "scenario.yaml")
+    scenario = load_scenario(path)
+    assert any("Number of households [10]" in prompt for prompt in prompts)
+    assert any("Enable trading with the electricity grid (yes/no) [yes]" in prompt for prompt in prompts)
+    assert scenario.market.grid_enabled is True
     assert scenario.data.source == "synthetic"
     assert scenario.execution.backend == "python"
     assert scenario.neighbourhood.n_total == 10
@@ -53,7 +65,7 @@ def test_run_missing_default_scenario_suggests_init(tmp_path, monkeypatch, capsy
 
 def test_validate_default_scenario_without_running(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
-    assert main(["init"]) == 0
+    assert main(["init", "--defaults"]) == 0
     capsys.readouterr()
 
     assert main(["validate"]) == 0
@@ -72,7 +84,7 @@ def test_validate_default_scenario_without_running(tmp_path, monkeypatch, capsys
 )
 def test_validate_rejects_invalid_settings(tmp_path, capsys, section, field, value, message):
     path = tmp_path / "invalid.yaml"
-    assert main(["init", str(path)]) == 0
+    assert main(["init", str(path), "--defaults"]) == 0
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     raw[section][field] = value
     path.write_text(yaml.safe_dump(raw), encoding="utf-8")
@@ -93,7 +105,7 @@ def test_validate_checks_project_relative_ausgrid_csv(tmp_path, monkeypatch, cap
     monkeypatch.chdir(tmp_path)
     project = tmp_path / "project"
     path = project / "configs" / "ausgrid.yaml"
-    assert main(["init", str(path)]) == 0
+    assert main(["init", str(path), "--defaults"]) == 0
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     raw["data"] = {"source": "ausgrid", "raw_csv_path": "ausgrid.csv"}
     path.write_text(yaml.safe_dump(raw), encoding="utf-8")
@@ -109,31 +121,69 @@ def test_init_interactive_writes_custom_settings(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     csv_path = tmp_path / "ausgrid.csv"
     csv_path.touch()
-    answers = iter(["12", "5", "3", "ausgrid", "ausgrid.csv", "anvil", "anchoring, loss_aversion", "0.4", "2.5"])
-    monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
+    answers = {
+        "Number of households": "12",
+        "Households with solar panels": "5",
+        "Start date": "2012-12-02",
+        "Number of days": "3",
+        "Data source": "ausgrid",
+        "Trading interval": "60min",
+        "Ausgrid CSV path": "ausgrid.csv",
+        "Enable trading with the electricity grid": "no",
+        "Local price rule": "fixed",
+        "Fixed local price": "0.20",
+        "Biases": "anchoring, loss_aversion",
+        "anchoring_w": "0.4",
+        "loss_aversion_lambda": "2.5",
+        "Share of households": "0.5",
+        "Simulation backend": "anvil",
+        "Simulation seeds": "4, 16",
+    }
+    monkeypatch.setattr(
+        "builtins.input",
+        lambda prompt: next((answer for label, answer in answers.items() if prompt.startswith(label + " ")), ""),
+    )
 
     path = tmp_path / "scenarios" / "my-neighbourhood.yaml"
-    assert main(["init", str(path), "--interactive"]) == 0
+    assert main(["init", str(path)]) == 0
 
     scenario = load_scenario(path)
     assert scenario.name == "my-neighbourhood"
     assert scenario.neighbourhood.n_solar_households == 5
     assert scenario.neighbourhood.n_non_solar_households == 7
-    assert scenario.neighbourhood.end_date.isoformat() == "2012-12-03"
+    assert scenario.neighbourhood.end_date.isoformat() == "2012-12-04"
     assert scenario.data.source == "ausgrid"
+    assert scenario.data.slot_minutes == 60
     assert scenario.data.raw_csv_path == str(csv_path)
+    assert scenario.market.grid_enabled is False
+    assert scenario.market.pricing_mode == "fixed"
+    assert scenario.market.fixed_price_aud_per_kwh == 0.20
     assert scenario.execution.backend == "anvil"
+    assert scenario.execution.seeds == [4, 16]
+    assert [cohort.share for cohort in scenario.population] == [0.5, 0.5]
     assert scenario.population[0].biases.anchoring_w == 0.4
     assert scenario.population[0].biases.loss_aversion_lambda == 2.5
 
 
 def test_init_rejects_invalid_settings(tmp_path, monkeypatch, capsys):
-    answers = iter(["10", "20", "", "", "", ""])
+    answers = iter(["10", "20"])
     monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
     path = tmp_path / "invalid.yaml"
 
     assert main(["init", str(path), "--interactive"]) == 1
     assert "number of solar households" in capsys.readouterr().err
+    assert not path.exists()
+
+
+def test_init_cancellation_leaves_the_directory_empty(tmp_path, monkeypatch, capsys):
+    def cancel(prompt):
+        raise EOFError
+
+    monkeypatch.setattr("builtins.input", cancel)
+    path = tmp_path / "cancelled.yaml"
+
+    assert main(["init", str(path)]) == 1
+    assert "Scenario creation cancelled" in capsys.readouterr().err
     assert not path.exists()
 
 
