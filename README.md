@@ -59,6 +59,8 @@ During a run, the terminal shows the current run and day, then the directory whe
 
 `biaschain init` prompts for the scenario settings. Press Enter to keep each proposed value. Use `biaschain init my-scenario.yaml` to choose a different filename, or `biaschain init --defaults` to generate the starter scenario without prompts. The `configs/` directory also provides ready-to-run demos.
 
+The scenario wizard can create several household groups with their own shares and bias settings. The default is one rational group.
+
 After editing the YAML, use `biaschain validate` to check `scenario.yaml`, or `biaschain validate my-scenario.yaml` to check a different file.
 
 Start a local 50-account Anvil node (or use Docker Compose):

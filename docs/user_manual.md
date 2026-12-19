@@ -91,6 +91,21 @@ biaschain run my_experiment.yaml
 
 The prompts cover the dates, households, data, grid trading, tariffs, price rule, enrolment, biases and execution settings. Selecting Ausgrid requires the path to a local CSV. Choose a new filename for each scenario. Use `biaschain init --defaults` to create the starter scenario without prompts. You can edit the YAML using the settings below.
 
+### Household groups
+
+Choose the number of groups and give each group a name, percentage and profile. The last group receives the remaining percentage so the shares add up to 100%. The simulator rounds the shares to whole households and uses the simulation seed to make the assignment reproducible.
+
+| Profile | Behaviour |
+| --- | --- |
+| `rational` | Joins when the expected saving is positive and sets offers based on price. |
+| `status_quo` | Requires a minimum expected saving before joining the market. |
+| `loss_aversion` | Is more reluctant to sell below the previous day's reference price. |
+| `anchoring` | Adjusts the offered price towards a reference tariff. |
+| `herding` | Takes the share of enrolled households into account. |
+| `custom` | Combines selected biases. |
+
+For example, configure 50% as `rational`, 30% as `loss_aversion` and 20% as `status_quo`. The wizard asks for the intensity of each selected bias. The generated YAML stores the groups under `population`.
+
 ```yaml
 name: my_experiment
 description: "Custom 50-household P2P energy experiment"
@@ -189,7 +204,7 @@ Progress messages show the current run, seed and simulation day. Anvil runs also
 All outputs are written into `execution.output_dir` (default `outputs/<scenario_name>/`):
 
 - **Single scenario runs:**
-  - `run_summary.json` — Configuration hash, seed, `is_synthetic_data` flag, total offers/trades, `participation_rate_pct`, `mean_enrolled_pct`, `local_traded_kwh`, grid import/export, `total_gas`, `total_fee_eth`, `runtime_seconds`, and `conservation_verified`.
+  - `run_summary.json` — Configuration hash, seed, `is_synthetic_data` flag, `households_by_group`, total offers/trades, `participation_rate_pct`, `mean_enrolled_pct`, `local_traded_kwh`, grid import/export, `total_gas`, `total_fee_eth`, `runtime_seconds`, and `conservation_verified`.
   - `periods_seed_<seed>.csv` — Per-30-min-period log (`enrolled_households`, `active_households`, `offer_count`, `trade_count`, `supply_wh`, `demand_wh`, `local_wh`, `grid_import_wh`, `grid_export_wh`, `gas_used`, `fee_wei`).
 - **Sweep runs (when `sweep:` is present):**
   - `run_summary.json` — Aggregate run count, total gas/runtime, and conservation check status across all runs.
