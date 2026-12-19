@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import json
 import logging
+from collections import Counter
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
@@ -180,6 +181,7 @@ def run_single_simulation(
     policies, cohort_labels = assign_population_policies(
         household_ids, has_solar, scenario.population, seed=seed
     )
+    households_by_group = Counter(cohort_labels.values())
 
     fit_per_wh = _to_credits_per_wh(scenario.market.feed_in_tariff_aud_per_kwh)
     retail_per_wh = _to_credits_per_wh(scenario.market.retail_price_aud_per_kwh)
@@ -467,6 +469,7 @@ def run_single_simulation(
         "is_synthetic_data": is_synthetic,
         "n_days": n_days,
         "n_periods": n_periods_total,
+        "households_by_group": {cohort.name: households_by_group[cohort.name] for cohort in scenario.population},
         "offers_total": total_offers,
         "trades_total": total_trades,
         "participation_rate_pct": round(participation_rate, 3),

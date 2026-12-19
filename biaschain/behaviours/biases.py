@@ -167,11 +167,19 @@ def assign_population_policies(
     rng.shuffle(solar_ids)
     rng.shuffle(non_solar_ids)
 
+    # Round the neighbourhood totals first so rounding each solar group cannot distort cohort sizes.
+    cohort_counts = _allocate_counts(len(household_ids), shares)
+    solar_counts = (
+        _allocate_counts(len(solar_ids), [count / len(household_ids) for count in cohort_counts])
+        if solar_ids
+        else [0] * len(cohorts)
+    )
+    non_solar_counts = [total - solar for total, solar in zip(cohort_counts, solar_counts)]
+
     policies: dict[str, BehaviouralPolicy] = {}
     cohort_labels: dict[str, str] = {}
 
-    for group_ids in (solar_ids, non_solar_ids):
-        counts = _allocate_counts(len(group_ids), shares)
+    for group_ids, counts in ((solar_ids, solar_counts), (non_solar_ids, non_solar_counts)):
         cursor = 0
         for cohort, count in zip(cohorts, counts):
             for hh_id in group_ids[cursor : cursor + count]:

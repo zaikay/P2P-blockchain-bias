@@ -9,9 +9,10 @@ from pathlib import Path
 import pytest
 import yaml
 
+from biaschain.behaviours.biases import assign_population_policies
 from biaschain.cli import main as cli_main
 from biaschain.experiments.runner import run_scenario, run_single_simulation
-from biaschain.scenario import validate_scenario_dict
+from biaschain.scenario import PopulationCohort, validate_scenario_dict
 
 
 def _base_scenario_dict(
@@ -303,6 +304,17 @@ def test_synthetic_profiles_change_when_the_seed_changes(tmp_path: Path) -> None
 
     assert changed["demand_kwh"] == fresh["demand_kwh"]
     assert changed["demand_kwh"] != baseline["demand_kwh"]
+
+
+def test_population_rounding_keeps_both_groups_in_small_neighbourhood() -> None:
+    household_ids = ["solar", "non-solar"]
+    has_solar = {"solar": True, "non-solar": False}
+    groups = [PopulationCohort(name="first", share=0.5), PopulationCohort(name="second", share=0.5)]
+
+    _, assigned = assign_population_policies(household_ids, has_solar, groups, seed=42)
+
+    assert set(assigned) == set(household_ids)
+    assert set(assigned.values()) == {"first", "second"}
 
 
 def test_mixed_population_and_cli_sweep_generates_chart(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
