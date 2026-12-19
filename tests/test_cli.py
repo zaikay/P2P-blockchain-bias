@@ -36,12 +36,15 @@ def test_init_default_scenario_can_run(tmp_path, monkeypatch, caplog, capsys):
     scenario = load_scenario(path)
     assert any("Number of households [10]" in prompt for prompt in prompts)
     assert any("Enable trading with the electricity grid (yes/no) [yes]" in prompt for prompt in prompts)
+    assert any("Number of household groups [1]" in prompt for prompt in prompts)
     assert scenario.market.grid_enabled is True
     assert scenario.data.source == "synthetic"
     assert scenario.execution.backend == "python"
     assert scenario.neighbourhood.n_total == 10
     assert scenario.neighbourhood.n_solar_households == 4
     assert scenario.neighbourhood.start_date == scenario.neighbourhood.end_date
+    assert len(scenario.population) == 1
+    assert scenario.population[0].biases.loss_aversion_lambda == 1.0
 
     capsys.readouterr()
     assert main(["run"]) == 0
@@ -132,10 +135,14 @@ def test_init_interactive_writes_custom_settings(tmp_path, monkeypatch):
         "Enable trading with the electricity grid": "no",
         "Local price rule": "fixed",
         "Fixed local price": "0.20",
-        "Biases": "anchoring, loss_aversion",
-        "anchoring_w": "0.4",
-        "loss_aversion_lambda": "2.5",
-        "Share of households": "0.5",
+        "Number of household groups": "2",
+        "Group 1 name": "prudents",
+        "Group 1 share": "50",
+        "Group 1 profile": "custom",
+        "Group 1 biases": "anchoring, loss_aversion",
+        "Anchoring weight": "0.4",
+        "Loss aversion multiplier": "2.5",
+        "Group 2 name": "rationnels",
         "Simulation backend": "anvil",
         "Simulation seeds": "4, 16",
     }
@@ -160,9 +167,44 @@ def test_init_interactive_writes_custom_settings(tmp_path, monkeypatch):
     assert scenario.market.fixed_price_aud_per_kwh == 0.20
     assert scenario.execution.backend == "anvil"
     assert scenario.execution.seeds == [4, 16]
+    assert [cohort.name for cohort in scenario.population] == ["prudents", "rationnels"]
     assert [cohort.share for cohort in scenario.population] == [0.5, 0.5]
     assert scenario.population[0].biases.anchoring_w == 0.4
     assert scenario.population[0].biases.loss_aversion_lambda == 2.5
+
+
+def test_init_group_profiles_are_used_in_simulation(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    answers = {
+        "Number of household groups": "3",
+        "Group 1 name": "economies",
+        "Group 2 name": "prudence",
+        "Group 2 share": "30",
+        "Group 2 profile": "loss_aversion",
+        "Loss aversion multiplier": "3",
+        "Group 3 name": "habitudes",
+        "Group 3 profile": "status_quo",
+    }
+    first_group_shares = iter(["100", "50"])
+
+    def choose(prompt):
+        if prompt.startswith("Group 1 share "):
+            return next(first_group_shares)
+        return next((answer for label, answer in answers.items() if prompt.startswith(label + " ")), "")
+
+    monkeypatch.setattr("builtins.input", choose)
+
+    assert main(["init"]) == 0
+    assert "below 100" in capsys.readouterr().err
+    scenario = load_scenario("scenario.yaml")
+    assert [cohort.share for cohort in scenario.population] == [0.5, 0.3, 0.2]
+    assert scenario.population[1].biases.loss_aversion_lambda == 3.0
+    assert scenario.population[2].biases.status_quo_threshold_aud == 1.5
+
+    assert main(["run"]) == 0
+    run, = json.loads(capsys.readouterr().out)["runs"]
+    assert run["households_by_group"] == {"economies": 5, "prudence": 3, "habitudes": 2}
+    assert run["conservation_verified"]
 
 
 def test_init_rejects_invalid_settings(tmp_path, monkeypatch, capsys):

@@ -24,10 +24,10 @@ from biaschain.scenario import (
 
 T = TypeVar("T")
 BIAS_SETTINGS = {
-    "status_quo": ("status_quo_threshold_aud", 0.25),
-    "anchoring": ("anchoring_w", 0.3),
-    "loss_aversion": ("loss_aversion_lambda", 2.0),
-    "herding": ("herding_h", 0.5),
+    "status_quo": ("status_quo_threshold_aud", "Status quo threshold (AUD)", 1.50, 0.0, None),
+    "anchoring": ("anchoring_w", "Anchoring weight (0 to 1)", 0.3, 0.0, 1.0),
+    "loss_aversion": ("loss_aversion_lambda", "Loss aversion multiplier (at least 1)", 2.0, 1.0, None),
+    "herding": ("herding_h", "Herding weight (0 to 1)", 0.5, 0.0, 1.0),
 }
 
 
@@ -90,30 +90,80 @@ def _parse_seeds(value: str) -> str:
     return value
 
 
-def _choose_biases() -> list[dict[str, Any]]:
-    def parse(value: str) -> str:
-        selection = value.lower()
-        if selection == "none":
-            return selection
-        names = [name.strip() for name in selection.split(",")]
-        for name in names:
-            if name not in BIAS_SETTINGS:
-                raise ValueError(f"Unknown bias {name!r}.")
-        return ",".join(names)
+def _parse_bias_names(value: str) -> str:
+    names = dict.fromkeys(name.strip() for name in value.lower().split(","))
+    for name in names:
+        if name not in BIAS_SETTINGS:
+            raise ValueError(f"Unknown bias {name!r}.")
+    return ",".join(names)
 
-    selection = _prompt(f"Biases (none or comma-separated {', '.join(BIAS_SETTINGS)})", "none", parse)
-    if selection == "none":
-        return [{"name": "households", "share": 1.0, "biases": {}}]
 
-    biases = {}
-    for name in dict.fromkeys(selection.split(",")):
-        setting, default = BIAS_SETTINGS[name]
-        biases[setting] = _prompt(setting, default, _finite_float)
+def _prompt_bias(name: str) -> tuple[str, float]:
+    setting, label, default, minimum, maximum = BIAS_SETTINGS[name]
 
-    share = _prompt("Share of households with these biases (0 to 1)", 1.0, _finite_float)
-    population = [{"name": "biased", "share": share, "biases": biases}]
-    if share < 1.0:
-        population.append({"name": "rational", "share": 1.0 - share, "biases": {}})
+    def parse(value: str) -> float:
+        number = _finite_float(value)
+        if number < minimum or (maximum is not None and number > maximum):
+            bounds = f"between {minimum:g} and {maximum:g}" if maximum is not None else f"at least {minimum:g}"
+            raise ValueError(f"Enter a value {bounds}.")
+        return number
+
+    return setting, _prompt(label, default, parse)
+
+
+def _choose_population(households: int) -> list[dict[str, Any]]:
+    def parse_count(value: str) -> int:
+        count = _positive_int(value)
+        if count > households:
+            raise ValueError(f"Choose at most {households} groups for this neighbourhood.")
+        return count
+
+    count = _prompt("Number of household groups", 1, parse_count)
+    profiles = ("rational", *BIAS_SETTINGS, "custom")
+    print("Choose a profile for each group. Rational households decide based on price. Custom combines biases.")
+    population = []
+    names: set[str] = set()
+    remaining = 100.0
+
+    def parse_name(value: str) -> str:
+        if value in names:
+            raise ValueError(f"The group name {value!r} is already in use.")
+        return value
+
+    def parse_percentage(value: str) -> float:
+        percentage = _finite_float(value)
+        if not 0 < percentage < remaining:
+            raise ValueError(f"Enter a percentage greater than 0 and below {remaining:g}.")
+        return percentage
+
+    for group_number in range(1, count + 1):
+        default_name = "households" if count == 1 else f"group_{group_number}"
+        while default_name in names:
+            default_name += "_"
+        name = _prompt(f"Group {group_number} name", default_name, parse_name)
+        names.add(name)
+
+        if group_number == count:
+            percentage = remaining
+            print(f"Group {group_number} receives the remaining {percentage:g}% of households.")
+        else:
+            equal_share = remaining / (count - group_number + 1)
+            rounded_share = round(equal_share, 2)
+            default_share = rounded_share if 0 < rounded_share < remaining else equal_share
+            percentage = _prompt(f"Group {group_number} share (%)", default_share, parse_percentage)
+            remaining -= percentage
+
+        profile = _choice(f"Group {group_number} profile", "rational", profiles)
+        selected_biases = () if profile == "rational" else (profile,)
+        if profile == "custom":
+            selection = _prompt(
+                f"Group {group_number} biases (comma-separated {', '.join(BIAS_SETTINGS)})",
+                "status_quo",
+                _parse_bias_names,
+            )
+            selected_biases = tuple(selection.split(","))
+        biases = dict(_prompt_bias(bias) for bias in selected_biases)
+        population.append({"name": name, "share": percentage / 100, "biases": biases})
     return population
 
 
@@ -157,7 +207,7 @@ def _customize(scenario: dict[str, Any]) -> None:
         midpoint = (market["feed_in_tariff_aud_per_kwh"] + market["retail_price_aud_per_kwh"]) / 2
         market["fixed_price_aud_per_kwh"] = _prompt("Fixed local price (AUD/kWh)", midpoint, _finite_float)
     market["default_enrolment"] = _choice("Market enrolment", market["default_enrolment"], VALID_ENROLMENT_DEFAULTS)
-    scenario["population"] = _choose_biases()
+    scenario["population"] = _choose_population(households)
 
     execution = scenario["execution"]
     execution["backend"] = _choice("Simulation backend", execution["backend"], VALID_BACKENDS)
